@@ -31,7 +31,13 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
 
   Split? _existingSplit;
 
-  static const _categories = ['Food', 'Travel', 'Shopping', 'Entertainment', 'Other'];
+  static const _categories = [
+    {'name': 'Food', 'emoji': '🍕'},
+    {'name': 'Travel', 'emoji': '🚗'},
+    {'name': 'Shopping', 'emoji': '🛍️'},
+    {'name': 'Entertainment', 'emoji': '🎬'},
+    {'name': 'Other', 'emoji': '💸'},
+  ];
 
   @override
   void initState() {
@@ -80,20 +86,34 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
   void _recalculateEqual() {
     if (_splitType != 'equal' || _members.isEmpty) return;
     final total = double.tryParse(_amountCtrl.text) ?? 0;
+    if (total <= 0) return;
     final share = total / _members.length;
     for (final m in _members) {
       m.amountCtrl.text = share.toStringAsFixed(0);
     }
   }
 
+  double get _allocatedTotal {
+    double sum = 0;
+    for (final m in _members) {
+      sum += double.tryParse(m.amountCtrl.text) ?? 0;
+    }
+    return sum;
+  }
+
   Future<void> _pickContact() async {
     try {
+      final granted = await FlutterContacts.requestPermission();
+      if (!granted) return;
       final contact = await FlutterContacts.openExternalPick();
       if (contact == null) return;
-      final phone = contact.phones.isNotEmpty ? contact.phones.first.number : '';
+      final phone =
+          contact.phones.isNotEmpty ? contact.phones.first.number : '';
       setState(() {
         _members.add(_MemberEntry(
-          name: contact.displayName,
+          name: contact.displayName.isNotEmpty
+              ? contact.displayName
+              : 'Friend',
           phone: phone,
           amountCtrl: TextEditingController(),
         ));
@@ -114,15 +134,17 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
     final amount = double.parse(_amountCtrl.text);
     final merchant = _merchantCtrl.text.trim();
 
-    final split = (_existingSplit ?? Split(
-      amount: amount,
-      merchant: merchant,
-      note: _noteCtrl.text.trim(),
-      category: _category,
-      photoPath: _photoPath,
-      isComplete: true,
-      createdAt: DateTime.now(),
-    )).copyWith(
+    final split = (_existingSplit ??
+            Split(
+              amount: amount,
+              merchant: merchant,
+              note: _noteCtrl.text.trim(),
+              category: _category,
+              photoPath: _photoPath,
+              isComplete: true,
+              createdAt: DateTime.now(),
+            ))
+        .copyWith(
       amount: amount,
       merchant: merchant,
       note: _noteCtrl.text.trim(),
@@ -157,27 +179,49 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: Color(0xFF0B132B),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
+        ),
+      );
     }
 
+    final totalAmount = double.tryParse(_amountCtrl.text) ?? 0;
+    final diff = totalAmount - _allocatedTotal;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6FA),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A2E),
+        backgroundColor: const Color(0xFF0B132B),
         leading: const BackButton(color: Colors.white),
         title: Text(
-          widget.splitId != null ? 'Edit Split' : 'New Split',
+          widget.splitId != null ? 'Edit Expense' : 'Create Split',
           style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold),
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
         ),
         actions: [
-          TextButton(
-            onPressed: _save,
-            child: const Text('Save',
-                style: TextStyle(
-                    color: Color(0xFF4CAF50),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              onPressed: _save,
+              child: const Text(
+                'Save',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ),
           ),
         ],
       ),
@@ -186,130 +230,281 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ── Amount + Merchant ─────────────────────────────────────────
-            _card(children: [
-              TextFormField(
-                controller: _amountCtrl,
-                keyboardType: TextInputType.number,
-                style: const TextStyle(
-                    fontSize: 28, fontWeight: FontWeight.bold),
-                decoration: const InputDecoration(
-                  prefixText: '₹ ',
-                  prefixStyle: TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold),
-                  hintText: '0',
-                  border: InputBorder.none,
+            // ── Amount & Merchant Hero Card ────────────────────────────────
+            _card(
+              children: [
+                const Text(
+                  'AMOUNT PAID',
+                  style: TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
                 ),
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Enter amount' : null,
-                onChanged: (_) => _recalculateEqual(),
-              ),
-              const Divider(),
-              TextFormField(
-                controller: _merchantCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Paid to (Zomato, Friend, etc.)',
-                  border: InputBorder.none,
-                  prefixIcon: Icon(Icons.storefront_outlined),
+                const SizedBox(height: 4),
+                TextFormField(
+                  controller: _amountCtrl,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0F172A),
+                    letterSpacing: -0.5,
+                  ),
+                  decoration: const InputDecoration(
+                    prefixText: '₹ ',
+                    prefixStyle: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFD4AF37),
+                    ),
+                    hintText: '0',
+                    border: InputBorder.none,
+                  ),
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Enter payment amount';
+                    final numVal = double.tryParse(v);
+                    if (numVal == null || numVal <= 0) {
+                      return 'Enter a valid amount';
+                    }
+                    return null;
+                  },
+                  onChanged: (_) => _recalculateEqual(),
                 ),
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Enter merchant' : null,
-              ),
-            ]),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _merchantCtrl,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Paid to (e.g. Swiggy, Tea Point, Rahul)',
+                    border: InputBorder.none,
+                    prefixIcon: Icon(Icons.storefront_outlined,
+                        color: Color(0xFF059669)),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Enter payee/merchant' : null,
+                ),
+              ],
+            ),
 
             const SizedBox(height: 14),
 
-            // ── Note ─────────────────────────────────────────────────────
-            _card(children: [
-              TextFormField(
-                controller: _noteCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  hintText: '📝 Add a note (Dinner, Groceries...)',
-                  border: InputBorder.none,
+            // ── Category Selector ──────────────────────────────────────────
+            _card(
+              children: [
+                const Text(
+                  'EXPENSE CATEGORY',
+                  style: TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
                 ),
-              ),
-            ]),
-
-            const SizedBox(height: 14),
-
-            // ── Category ─────────────────────────────────────────────────
-            _card(children: [
-              Row(
-                children: [
-                  const Text('🏷️  Category  ',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  Expanded(
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _category,
-                        isExpanded: true,
-                        items: _categories
-                            .map((c) => DropdownMenuItem(
-                                value: c, child: Text(c)))
-                            .toList(),
-                        onChanged: (v) =>
-                            setState(() => _category = v ?? 'Food'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _categories.map((c) {
+                    final isSel = _category == c['name'];
+                    return ChoiceChip(
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(c['emoji']!, style: const TextStyle(fontSize: 14)),
+                          const SizedBox(width: 6),
+                          Text(c['name']!),
+                        ],
                       ),
+                      selected: isSel,
+                      selectedColor: const Color(0xFF0B132B),
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      labelStyle: TextStyle(
+                        color: isSel ? Colors.white : const Color(0xFF334155),
+                        fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                      showCheckmark: false,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: isSel
+                              ? const Color(0xFF0B132B)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _category = c['name']!),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // ── Note ───────────────────────────────────────────────────────
+            _card(
+              children: [
+                TextFormField(
+                  controller: _noteCtrl,
+                  maxLines: 2,
+                  style: const TextStyle(fontSize: 14),
+                  decoration: const InputDecoration(
+                    hintText: '📝 Add notes (e.g. Goa Trip Dinner, Airbnb...)',
+                    border: InputBorder.none,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // ── Receipt / Photo ────────────────────────────────────────────
+            _card(
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF059669).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.receipt_long_rounded,
+                        color: Color(0xFF059669)),
+                  ),
+                  title: const Text(
+                    'Attach Receipt / Bill',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                  subtitle: Text(
+                    _photoPath != null
+                        ? 'Receipt attached ✓'
+                        : 'Optional photo of bill/menu',
+                    style: TextStyle(
+                      color: _photoPath != null
+                          ? const Color(0xFF059669)
+                          : const Color(0xFF94A3B8),
+                      fontSize: 12,
                     ),
                   ),
+                  trailing: OutlinedButton(
+                    onPressed: _pickPhoto,
+                    child: Text(_photoPath != null ? 'Change' : 'Add'),
+                  ),
+                ),
+                if (_photoPath != null) ...[
+                  const SizedBox(height: 10),
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.file(
+                          File(_photoPath!),
+                          height: 120,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _photoPath = null),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close,
+                                color: Colors.white, size: 16),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
-              ),
-            ]),
-
-            const SizedBox(height: 14),
-
-            // ── Photo ─────────────────────────────────────────────────────
-            _card(children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Text('📸', style: TextStyle(fontSize: 22)),
-                title: const Text('Attach Photo',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(
-                  _photoPath != null ? 'Photo attached ✓' : 'Bill, receipt or anything',
-                  style: TextStyle(
-                      color: _photoPath != null
-                          ? const Color(0xFF4CAF50)
-                          : Colors.grey),
-                ),
-                trailing: TextButton(
-                  onPressed: _pickPhoto,
-                  child: Text(_photoPath != null ? 'Change' : 'Add'),
-                ),
-              ),
-              if (_photoPath != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.file(File(_photoPath!),
-                      height: 100, fit: BoxFit.cover),
-                ),
-            ]),
+              ],
+            ),
 
             const SizedBox(height: 20),
 
-            // ── People ────────────────────────────────────────────────────
+            // ── People / Split Breakdown ───────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('👥  Split with',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    const Text(
+                      '👥 Split with Friends',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    if (_members.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(left: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0B132B),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${_members.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 Row(
                   children: [
                     ChoiceChip(
                       label: const Text('Equal'),
                       selected: _splitType == 'equal',
-                      onSelected: (_) =>
-                          setState(() {
-                            _splitType = 'equal';
-                            _recalculateEqual();
-                          }),
+                      selectedColor: const Color(0xFF0B132B),
+                      backgroundColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color: _splitType == 'equal'
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() {
+                        _splitType = 'equal';
+                        _recalculateEqual();
+                      }),
                     ),
                     const SizedBox(width: 6),
                     ChoiceChip(
                       label: const Text('Custom'),
                       selected: _splitType == 'custom',
+                      selectedColor: const Color(0xFF0B132B),
+                      backgroundColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color: _splitType == 'custom'
+                            ? Colors.white
+                            : const Color(0xFF475569),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                      showCheckmark: false,
                       onSelected: (_) =>
                           setState(() => _splitType = 'custom'),
                     ),
@@ -317,6 +512,54 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
                 ),
               ],
             ),
+
+            if (_splitType == 'custom' && totalAmount > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: diff == 0
+                        ? const Color(0xFFD1FAE5)
+                        : const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: diff == 0
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFF59E0B),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        diff == 0
+                            ? '✅ Total balanced perfectly'
+                            : (diff > 0
+                                ? '⚠️ ₹${diff.toStringAsFixed(0)} unallocated'
+                                : '⚠️ ₹${(-diff).toStringAsFixed(0)} over allocated'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: diff == 0
+                              ? const Color(0xFF047857)
+                              : const Color(0xFFB45309),
+                        ),
+                      ),
+                      Text(
+                        'Allocated: ₹${_allocatedTotal.toStringAsFixed(0)} / ₹${totalAmount.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF475569),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
             const SizedBox(height: 8),
 
             ..._members.asMap().entries.map((entry) {
@@ -334,20 +577,28 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
 
             const SizedBox(height: 8),
 
-            // Add person buttons
+            // Add friend buttons
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.contacts_outlined),
-                    label: const Text('From Contacts'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: const Icon(Icons.contacts_outlined,
+                        size: 18, color: Color(0xFF059669)),
+                    label: const Text('Add Contact'),
                     onPressed: _pickContact,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.person_add_outlined),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: const Icon(Icons.person_add_outlined,
+                        size: 18, color: Color(0xFF059669)),
                     label: const Text('Type Name'),
                     onPressed: _addManualPerson,
                   ),
@@ -364,10 +615,23 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
 
   Widget _card({required List<Widget> children}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(14)),
-      child: Column(children: children),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
     );
   }
 
@@ -378,29 +642,57 @@ class _AddEditSplitScreenState extends ConsumerState<AddEditSplitScreen> {
         final nameCtrl = TextEditingController();
         final phoneCtrl = TextEditingController();
         return AlertDialog(
-          title: const Text('Add Person'),
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text(
+            'Add Friend',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Name'),
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  hintText: 'e.g. Rahul, Priya',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
+              const SizedBox(height: 12),
               TextField(
                 controller: phoneCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Phone (optional)'),
+                decoration: InputDecoration(
+                  labelText: 'Phone (optional for WhatsApp reminders)',
+                  hintText: 'e.g. 9876543210',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
                 keyboardType: TextInputType.phone,
               ),
             ],
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel',
+                  style: TextStyle(color: Color(0xFF64748B))),
+            ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF059669),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               onPressed: () {
-                if (nameCtrl.text.isNotEmpty) {
+                if (nameCtrl.text.trim().isNotEmpty) {
                   setState(() {
                     _members.add(_MemberEntry(
                       name: nameCtrl.text.trim(),
@@ -427,8 +719,11 @@ class _MemberEntry {
   final String name;
   final String phone;
   final TextEditingController amountCtrl;
-  _MemberEntry(
-      {required this.name, required this.phone, required this.amountCtrl});
+  _MemberEntry({
+    required this.name,
+    required this.phone,
+    required this.amountCtrl,
+  });
 }
 
 // ── Member tile ────────────────────────────────────────────────────────────────
@@ -438,10 +733,11 @@ class _MemberTile extends StatelessWidget {
   final String splitType;
   final VoidCallback onRemove;
 
-  const _MemberTile(
-      {required this.entry,
-      required this.splitType,
-      required this.onRemove});
+  const _MemberTile({
+    required this.entry,
+    required this.splitType,
+    required this.onRemove,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -449,25 +745,48 @@ class _MemberTile extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 4),
       elevation: 0,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: Colors.grey.shade200)),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      color: Colors.white,
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         leading: CircleAvatar(
-          backgroundColor: const Color(0xFF4CAF50).withValues(alpha: 0.15),
-          child: Text(entry.name[0].toUpperCase(),
-              style: const TextStyle(
-                  color: Color(0xFF4CAF50), fontWeight: FontWeight.bold)),
+          backgroundColor: const Color(0xFF0B132B),
+          child: Text(
+            entry.name.isNotEmpty ? entry.name[0].toUpperCase() : '?',
+            style: const TextStyle(
+              color: Color(0xFFD4AF37),
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
         ),
-        title: Text(entry.name,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle:
-            entry.phone.isNotEmpty ? Text(entry.phone) : null,
+        title: Text(
+          entry.name,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        subtitle: entry.phone.isNotEmpty
+            ? Text(entry.phone,
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12))
+            : null,
         trailing: SizedBox(
-          width: 90,
+          width: 100,
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Text('₹',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                '₹',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: Color(0xFFD4AF37),
+                ),
+              ),
               const SizedBox(width: 2),
               Expanded(
                 child: TextField(
@@ -479,12 +798,18 @@ class _MemberTile extends StatelessWidget {
                     isDense: true,
                   ),
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 16),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: Color(0xFF0F172A),
+                  ),
                 ),
               ),
-              GestureDetector(
-                onTap: onRemove,
-                child: const Icon(Icons.close, size: 16, color: Colors.grey),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: onRemove,
+                icon: const Icon(Icons.remove_circle_outline,
+                    size: 18, color: Color(0xFF94A3B8)),
               ),
             ],
           ),
@@ -493,4 +818,3 @@ class _MemberTile extends StatelessWidget {
     );
   }
 }
-

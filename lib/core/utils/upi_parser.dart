@@ -9,9 +9,9 @@ class UpiParser {
     caseSensitive: false,
   );
 
-  // Matches: "debited", "paid", "sent", "transferred" — indicates money out
+  // Matches: "debited", "paid", "sent", "transferred", "spent", "deducted", "withdrawn", "txn" — indicates money out
   static final _debitKeywords = RegExp(
-    r'\b(debited|paid|sent|transferred|deducted|withdrawn)\b',
+    r'\b(debited|paid|sent|transferred|deducted|withdrawn|spent|txn|debit)\b',
     caseSensitive: false,
   );
 
@@ -42,24 +42,26 @@ class UpiParser {
 
   // Bank sender IDs → bank name mapping
   static const _bankSenderMap = {
-    'SBIINB': 'SBI',
-    'SBIPSG': 'SBI',
-    'HDFCBK': 'HDFC',
-    'HDFCBN': 'HDFC',
-    'ICICIB': 'ICICI',
-    'ICICIT': 'ICICI',
-    'AXISBK': 'Axis',
-    'AXISBN': 'Axis',
-    'KOTAKB': 'Kotak',
+    'SBI': 'SBI',
+    'HDFC': 'HDFC',
+    'ICICI': 'ICICI',
+    'AXIS': 'Axis',
+    'KOTAK': 'Kotak',
     'INDBNK': 'Indian Bank',
-    'PNBSMS': 'PNB',
-    'BOIIND': 'Bank of India',
-    'CANBNK': 'Canara',
-    'YESBNK': 'Yes Bank',
-    'IDBIBK': 'IDBI',
-    'PAYTMB': 'Paytm',
+    'INDUS': 'IndusInd Bank',
+    'PNB': 'PNB',
+    'BOI': 'Bank of India',
+    'BOB': 'Bank of Baroda',
+    'CANBNK': 'Canara Bank',
+    'UNION': 'Union Bank',
+    'YESB': 'Yes Bank',
+    'IDBI': 'IDBI Bank',
+    'PAYTM': 'Paytm Bank',
     'PHONEPE': 'PhonePe',
     'GPAY': 'Google Pay',
+    'CRED': 'CRED',
+    'AMAZON': 'Amazon Pay',
+    'AIRTEL': 'Airtel Payments Bank',
   };
 
   /// Returns [DetectedPayment] if SMS is a UPI debit, null otherwise.
@@ -123,15 +125,20 @@ class UpiParser {
   static String _cleanMerchant(String raw) {
     // Remove trailing noise words
     final noiseWords = RegExp(
-        r'\b(upi|vpa|ref|via|on|for|by|from|your|account|ac|a\/c|no|number)\b.*$',
+        r'\b(upi|vpa|ref|via|on|for|by|from|your|account|ac|a\/c|no|number|linked)\b.*$',
         caseSensitive: false);
     var cleaned = raw.replaceAll(noiseWords, '').trim();
 
+    // Remove unwanted punctuation from ends
+    cleaned = cleaned.replaceAll(RegExp(r'^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$'), '').trim();
+
+    if (cleaned.isEmpty) return 'Unknown Merchant';
+
     // Capitalise first letter of each word
     return cleaned
-        .split(' ')
+        .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
-        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+        .map((w) => w.length == 1 ? w.toUpperCase() : w[0].toUpperCase() + w.substring(1).toLowerCase())
         .join(' ');
   }
 }

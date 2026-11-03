@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/splits_provider.dart';
 import '../add_edit_split/add_edit_split_screen.dart';
 
-/// Bottom sheet popup shown when bubble is tapped.
+/// Bottom sheet popup shown when bubble is tapped or payment is simulated.
 /// Pre-fills amount + merchant + location from the saved split.
 class SplitPopup extends ConsumerWidget {
   final int splitId;
@@ -40,24 +40,24 @@ class SplitPopup extends ConsumerWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 12,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        left: 22,
+        right: 22,
+        top: 14,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 26,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Handle
+          // Drag Handle
           Container(
-            width: 40,
+            width: 44,
             height: 4,
-            margin: const EdgeInsets.only(bottom: 20),
+            margin: const EdgeInsets.only(bottom: 22),
             decoration: BoxDecoration(
-              color: Colors.grey[300],
+              color: const Color(0xFFCBD5E1),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -66,77 +66,147 @@ class SplitPopup extends ConsumerWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.4),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0B132B).withValues(alpha: 0.2),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: const Text('💳', style: TextStyle(fontSize: 24)),
+                child: const Center(
+                  child: Text('💳', style: TextStyle(fontSize: 24)),
+                ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '₹${amount.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1A1A2E)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        const Text(
+                          '₹',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFD4AF37),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          amount.toStringAsFixed(0),
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF0F172A),
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ],
                     ),
                     Text(
                       merchant,
-                      style: TextStyle(fontSize: 15, color: Colors.grey[600]),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B),
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              // Dismiss X
               IconButton(
-                icon: const Icon(Icons.close, color: Colors.grey),
+                icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
           ),
 
-          const SizedBox(height: 8),
-          const Divider(),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          const SizedBox(height: 14),
 
-          // Info row
-          const Row(
-            children: [
-              Icon(Icons.info_outline, size: 16, color: Color(0xFF4CAF50)),
-              SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Location & time captured automatically',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
+          // Smart auto-captured info indicator
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD1FAE5),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.auto_awesome, size: 16, color: Color(0xFF047857)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Time & location recorded silently in background',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF047857),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
 
           const SizedBox(height: 20),
 
           // Quick Save button
-          SizedBox(
+          Container(
             width: double.infinity,
             height: 52,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF10B981), Color(0xFF059669)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF059669).withValues(alpha: 0.3),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               icon: const Text('⚡', style: TextStyle(fontSize: 18)),
               label: const Text(
-                'Quick Save  (add details later)',
+                'Quick Save (Add friends later)',
                 style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.2,
+                ),
               ),
               onPressed: () => _quickSave(context, ref),
             ),
@@ -150,18 +220,20 @@ class SplitPopup extends ConsumerWidget {
             height: 52,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF1A1A2E), width: 1.5),
+                side: const BorderSide(color: Color(0xFF0B132B), width: 1.4),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              icon: const Icon(Icons.edit_outlined,
-                  color: Color(0xFF1A1A2E), size: 18),
+              icon: const Icon(Icons.people_outline_rounded,
+                  color: Color(0xFF0B132B), size: 19),
               label: const Text(
-                'Add People & Note now',
+                'Split with Friends Now',
                 style: TextStyle(
-                    color: Color(0xFF1A1A2E),
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold),
+                  color: Color(0xFF0B132B),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               onPressed: () => _openFullEdit(context),
             ),
@@ -169,15 +241,19 @@ class SplitPopup extends ConsumerWidget {
 
           const SizedBox(height: 10),
 
-          // Not a split
+          // Dismiss / Not a split
           TextButton(
             onPressed: () async {
               await ref.read(splitsProvider.notifier).deleteSplit(splitId);
               if (context.mounted) Navigator.pop(context);
             },
-            child: Text(
-              'Not a split — dismiss',
-              style: TextStyle(color: Colors.grey[500], fontSize: 13),
+            child: const Text(
+              'Not a shared expense — dismiss',
+              style: TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -186,14 +262,17 @@ class SplitPopup extends ConsumerWidget {
   }
 
   Future<void> _quickSave(BuildContext context, WidgetRef ref) async {
-    // Already saved as Incomplete — just pop. User fills later.
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-            '💾 ₹${amount.toStringAsFixed(0)} saved — add details when free'),
-        backgroundColor: const Color(0xFF4CAF50),
-        duration: const Duration(seconds: 2),
+          '💾 ₹${amount.toStringAsFixed(0)} saved to Drafts — add friends anytime.',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: const Color(0xFF059669),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        duration: const Duration(seconds: 3),
       ),
     );
     await ref.read(splitsProvider.notifier).refresh();
@@ -209,5 +288,3 @@ class SplitPopup extends ConsumerWidget {
     );
   }
 }
-
-

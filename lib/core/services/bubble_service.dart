@@ -108,16 +108,33 @@ class _BubbleWidgetState extends State<_BubbleWidget>
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 58,
+                height: 58,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4CAF50),
+                  gradient: const RadialGradient(
+                    center: Alignment(-0.2, -0.3),
+                    radius: 0.9,
+                    colors: [
+                      Color(0xFF10B981),
+                      Color(0xFF047857),
+                      Color(0xFF064E3B),
+                    ],
+                  ),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFFDE68A),
+                    width: 2.2,
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF4CAF50).withValues(alpha: 0.45),
-                      blurRadius: 12,
+                      color: const Color(0xFF10B981).withValues(alpha: 0.55),
+                      blurRadius: 14,
                       spreadRadius: 2,
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.3),
+                      blurRadius: 6,
+                      spreadRadius: 1,
                     ),
                   ],
                 ),
@@ -125,9 +142,17 @@ class _BubbleWidgetState extends State<_BubbleWidget>
                   child: Text(
                     '₹',
                     style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold),
+                      color: Color(0xFFFEF3C7),
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      shadows: [
+                        Shadow(
+                          color: Colors.black45,
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../home/home_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -16,45 +17,52 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final _steps = const [
     _OnboardStep(
-      emoji: '💸',
-      title: 'Auto-detect payments',
+      emoji: '👑',
+      badgeText: 'SMART UPI SPLITTER',
+      title: 'Effortless UPI Expense Splitting',
       description:
-          'SplitSnap reads your UPI SMS to instantly detect payments — no manual entry needed.',
+          'SplitSnap automatically detects your UPI payments as you make them — zero manual typing, 100% private.',
       permission: null,
     ),
     _OnboardStep(
-      emoji: '📱',
-      title: 'SMS Access',
+      emoji: '💬',
+      badgeText: 'INSTANT DETECTION',
+      title: 'SMS Transaction Reader',
       description:
-          'Allow SMS access so we can detect your UPI payments automatically.',
+          'We scan incoming bank UPI SMS locally on your device to extract amounts, merchants, and references in milliseconds.',
       permission: Permission.sms,
     ),
     _OnboardStep(
       emoji: '🟢',
-      title: 'Floating Bubble',
+      badgeText: 'DISCREET OVERLAY',
+      title: 'Royal Floating Bubble',
       description:
-          'A small private circle appears when you pay. Only you know what it is.',
+          'A sleek, subtle green bubble appears after payment. Tap to split immediately or ignore to auto-save.',
       permission: null,
       isOverlay: true,
     ),
     _OnboardStep(
       emoji: '📍',
-      title: 'Location',
+      badgeText: 'SMART CONTEXT',
+      title: 'Location & Wi-Fi Memory',
       description:
-          'We capture where you paid so you never forget the context.',
+          'Never wonder "where did I spend this?". We capture the venue and Wi-Fi silently in the background.',
       permission: Permission.location,
     ),
     _OnboardStep(
       emoji: '👥',
-      title: 'Contacts',
-      description: 'Pick your friends from contacts when splitting.',
+      badgeText: 'SEAMLESS SHARING',
+      title: 'Contacts & WhatsApp Reminders',
+      description:
+          'Quickly pick friends from your address book and send 1-tap WhatsApp payment reminders.',
       permission: Permission.contacts,
     ),
     _OnboardStep(
       emoji: '🔔',
-      title: 'Notifications',
+      badgeText: 'STAY ORGANIZED',
+      title: 'Silent Reminders',
       description:
-          'Silent notification when a payment is auto-saved while you were busy.',
+          'Get non-intrusive notifications when an unorganized payment is safely archived for later review.',
       permission: Permission.notification,
     ),
   ];
@@ -68,17 +76,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         await step.permission!.request();
       }
     }
-    _nextStep();
+    await _nextStep();
   }
 
-  void _nextStep() {
+  Future<void> _finishOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('onboarding_done', true);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+    );
+  }
+
+  Future<void> _nextStep() async {
     if (_step < _steps.length - 1) {
       setState(() => _step++);
     } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
-      );
+      await _finishOnboarding();
     }
   }
 
@@ -89,87 +104,203 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final isIntro = step.permission == null && !step.isOverlay;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF1A1A2E),
+      backgroundColor: const Color(0xFF0B132B),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Progress dots
+              // Header progress bar & step counter
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  _steps.length,
-                  (i) => AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == _step ? 24 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _step
-                          ? const Color(0xFF4CAF50)
-                          : Colors.white24,
-                      borderRadius: BorderRadius.circular(4),
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: List.generate(
+                      _steps.length,
+                      (i) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        margin: const EdgeInsets.only(right: 6),
+                        width: i == _step ? 28 : 8,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i == _step
+                              ? const Color(0xFFD4AF37)
+                              : (i < _step
+                                  ? const Color(0xFF059669)
+                                  : Colors.white24),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
                     ),
+                  ),
+                  Text(
+                    '${_step + 1}/${_steps.length}',
+                    style: const TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+
+              const Spacer(flex: 2),
+
+              // Royal glowing icon badge
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  gradient: const RadialGradient(
+                    center: Alignment(-0.2, -0.3),
+                    radius: 0.85,
+                    colors: [
+                      Color(0xFF1E293B),
+                      Color(0xFF0F172A),
+                    ],
+                  ),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                    width: 2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                      blurRadius: 30,
+                      spreadRadius: 4,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    step.emoji,
+                    style: const TextStyle(fontSize: 54),
                   ),
                 ),
               ),
-              const SizedBox(height: 60),
 
-              Text(step.emoji, style: const TextStyle(fontSize: 80)),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
+
+              // Badge Pill
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  step.badgeText,
+                  style: const TextStyle(
+                    color: Color(0xFFFDE68A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // Step Title
               Text(
                 step.title,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  height: 1.25,
+                ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
+
+              const SizedBox(height: 14),
+
+              // Step Description
               Text(
                 step.description,
-                style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7), fontSize: 16),
+                style: const TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 15,
+                  height: 1.55,
+                ),
                 textAlign: TextAlign.center,
               ),
 
-              const SizedBox(height: 60),
+              const Spacer(flex: 3),
 
-              SizedBox(
+              // Primary CTA Button
+              Container(
                 width: double.infinity,
-                height: 54,
+                height: 56,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF10B981), Color(0xFF059669)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF059669).withValues(alpha: 0.35),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4CAF50),
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
                   onPressed: isIntro ? _nextStep : _handleStep,
-                  child: Text(
-                    isIntro
-                        ? 'Get Started'
-                        : isLast
-                            ? 'Done — Let\'s go! 🚀'
-                            : 'Allow & Continue',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        isIntro
+                            ? 'Get Started'
+                            : isLast
+                                ? 'Enter SplitSnap 👑'
+                                : 'Grant & Continue',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white),
+                    ],
                   ),
                 ),
               ),
 
-              if (!isIntro && !isLast) ...[
+              // Skip button
+              if (!isLast) ...[
                 const SizedBox(height: 12),
                 TextButton(
-                  onPressed: _nextStep,
-                  child: Text('Skip for now',
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5))),
+                  onPressed: _finishOnboarding,
+                  child: const Text(
+                    'Skip setup for now',
+                    style: TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
-              ],
+              ] else
+                const SizedBox(height: 36),
             ],
           ),
         ),
@@ -180,6 +311,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
 class _OnboardStep {
   final String emoji;
+  final String badgeText;
   final String title;
   final String description;
   final Permission? permission;
@@ -187,10 +319,10 @@ class _OnboardStep {
 
   const _OnboardStep({
     required this.emoji,
+    required this.badgeText,
     required this.title,
     required this.description,
     this.permission,
     this.isOverlay = false,
   });
 }
-
