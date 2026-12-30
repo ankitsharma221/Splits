@@ -151,6 +151,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ? null
                         : 'It looks like name@okaxis. Check it in your UPI app.'),
               ),
+              const _Section('Paying'),
+              _SwitchRow(
+                icon: Icons.bolt_outlined,
+                title: 'Pay straight from a scan',
+                body: 'Works for some bigger shops. Turns itself off if your '
+                    'UPI app blocks it.',
+                value: s.directPay,
+                onChanged: _settings.setDirectPay,
+              ),
               const _Section('Remembering'),
               _SwitchRow(
                 icon: Icons.nights_stay_outlined,
@@ -174,8 +183,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _SwitchRow(
                   icon: Icons.sms_outlined,
                   title: 'SMS backup',
-                  body: 'Adds payments you forgot to scan, from bank SMS. '
-                      'Read on this phone only.',
+                  body: 'Adds payments you forgot, and fills in amounts, from '
+                      'bank SMS. Read on this phone only.',
                   value: s.smsBackup,
                   onChanged: _setSms,
                 ),

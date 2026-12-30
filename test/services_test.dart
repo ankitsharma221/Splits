@@ -46,6 +46,20 @@ void main() {
       expect(plan.toAdd, hasLength(1));
     });
 
+    test("fills in the amount the user hasn't typed yet", () {
+      Payment opened(int id, int minute) => Payment(
+          id: id, amount: 0, status: PaymentStatus.started,
+          paidAt: DateTime(2026, 11, 28, 13, minute));
+      final plan = planSmsBackup(
+          [sms(1, 60, 32, to: 'SHARMA TEA'), sms(2, 20, 33)],
+          [opened(7, 30), scanned(8, 20, 33)]);
+      expect(plan.matched, {7: 1, 8: 2});
+      expect(plan.toAdd, isEmpty);
+      expect(plan.filled.keys, [7]);
+      expect(plan.filled[7]!.amount, 60);
+      expect(plan.filled[7]!.payeeName, 'Sharma Tea');
+    });
+
     test('never handles the same SMS twice', () {
       final plan =
           planSmsBackup([sms(1, 600, 30)], [scanned(7, 600, 30, smsId: 1)]);

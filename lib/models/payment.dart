@@ -28,6 +28,8 @@ enum PaymentTag {
 /// One thing the user paid for: a single moment in their day.
 class Payment {
   final int? id;
+
+  /// Zero only while [amountUnknown].
   final double amount;
 
   /// Name printed in the shop's QR. Often the owner's name, not the shop's.
@@ -99,6 +101,16 @@ class Payment {
     }
     return 'Payment';
   }
+
+  /// Whether we know anything to call the shop by.
+  bool get hasShop =>
+      nickname != null ||
+      (payeeName?.isNotEmpty ?? false) ||
+      (payeeVpa?.isNotEmpty ?? false);
+
+  /// The user went to the UPI app without scanning here first, and hasn't
+  /// told us yet what they paid.
+  bool get amountUnknown => status == PaymentStatus.started && amount == 0;
 
   /// The user's own photo wins; the automatic counter photo is the fallback.
   String? get photo => itemPhoto ?? shopPhoto;

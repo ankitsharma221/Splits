@@ -29,6 +29,18 @@ void main() {
       expect(qr.payUri(250), raw);
     });
 
+    test('knows which QRs UPI apps let us pay directly', () {
+      bool business(String query) =>
+          UpiQr.tryParse('upi://pay?pa=shop@ybl&pn=Shop$query')!.isBusiness;
+      expect(business('&mc=5814&mode=02'), isTrue);
+      expect(business('&sign=MEUCIQD'), isTrue);
+      // People, and small shops with a personal QR.
+      expect(business(''), isFalse);
+      expect(business('&mc='), isFalse);
+      expect(business('&mc=0000&mode=02&purpose=00'), isFalse);
+      expect(business('&sign='), isFalse);
+    });
+
     test('replaces empty or zero amounts instead of sending two', () {
       final qr = UpiQr.tryParse('upi://pay?pa=a@ybl&pn=A&am=&cu=INR')!;
       expect(qr.amount, isNull);

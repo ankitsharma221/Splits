@@ -50,8 +50,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         padding: EdgeInsets.symmetric(vertical: 32),
                         child: Column(
                           children: [
-                            _Step('Scan',
-                                "the shop's QR here. Your own UPI app pays."),
+                            _Step('Pay',
+                                'in your own UPI app, opened from here.'),
                             _Step('Snap', 'what you bought, or just skip.'),
                             _Step('Remember',
                                 'the whole day later, and split it with friends in one go.'),

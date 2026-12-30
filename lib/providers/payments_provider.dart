@@ -79,17 +79,34 @@ class PaymentsNotifier extends AsyncNotifier<List<Payment>> {
     return state.requireValue.firstWhere((p) => p.id == id);
   }
 
-  Future<void> confirm(int id) => _update(id, {'status': PaymentStatus.paid.name});
+  /// Notes that the user is leaving for their UPI app without scanning here.
+  /// The amount follows once they're back.
+  Future<Payment> startUnscanned() async {
+    final payment = await addManual(Payment(
+      amount: 0,
+      status: PaymentStatus.started,
+      source: PaymentSource.manual,
+      paidAt: ref.read(nowProvider)(),
+    ));
+    unawaited(_attachPlace(payment.id!, ref.read(contextCaptureProvider)()));
+    return payment;
+  }
+
+  /// Pass [amount] if it wasn't known when the payment started.
+  Future<void> confirm(int id, {double? amount}) => _update(id, {
+        'status': PaymentStatus.paid.name,
+        if (amount != null) 'amount': amount,
+      });
 
   /// Tries again for a payment whose place wasn't found. Call only while the
   /// user is still at the shop.
   Future<void> retryPlace(int id) async {
-    final payment = _find(id);
+    final payment = find(id);
     if (payment == null || payment.latitude != null) return;
     await _attachPlace(id, ref.read(contextCaptureProvider)());
   }
 
-  Payment? _find(int id) =>
+  Payment? find(int id) =>
       state.valueOrNull?.where((p) => p.id == id).firstOrNull;
 
   Future<Payment> addManual(Payment payment) async {
@@ -153,9 +170,17 @@ class PaymentsNotifier extends AsyncNotifier<List<Payment>> {
       await _db.insertPayment(p);
     }
     for (final e in plan.matched.entries) {
-      // The bank saying so also settles any "did it go through?" doubt.
-      await _db.updatePaymentFields(
-          e.key, {'sms_id': e.value, 'status': PaymentStatus.paid.name});
+      final fromBank = plan.filled[e.key];
+      await _db.updatePaymentFields(e.key, {
+        'sms_id': e.value,
+        // The bank saying so also settles any "did it go through?" doubt.
+        'status': PaymentStatus.paid.name,
+        if (fromBank != null) ...{
+          'amount': fromBank.amount,
+          'payee_name': fromBank.payeeName,
+          'payee_vpa': fromBank.payeeVpa,
+        },
+      });
     }
     await ref.read(settingsProvider.notifier).setLastSmsId(
         fresh.map((s) => s.id).reduce((a, b) => a > b ? a : b));
@@ -174,7 +199,7 @@ class PaymentsNotifier extends AsyncNotifier<List<Payment>> {
         if (here.latitude != null) 'latitude': here.latitude,
         if (here.longitude != null) 'longitude': here.longitude,
         // Never over a place the user typed in the meantime.
-        if (here.locationName != null && _find(id)?.locationName == null)
+        if (here.locationName != null && find(id)?.locationName == null)
           'location_name': here.locationName,
       };
       if (fields.isNotEmpty) await _update(id, fields);

@@ -57,7 +57,11 @@ class _SnapScreenState extends ConsumerState<SnapScreen> {
                                 style: display(28, color: Colors.white)),
                             const SizedBox(height: 4),
                             Text(
-                              '${money(widget.payment.amount)} · ${widget.payment.shopName}',
+                              [
+                                money(widget.payment.amount),
+                                if (widget.payment.hasShop)
+                                  widget.payment.shopName,
+                              ].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

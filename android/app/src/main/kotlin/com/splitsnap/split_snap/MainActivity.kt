@@ -17,6 +17,8 @@ import java.io.ByteArrayOutputStream
 /** Hosts Flutter, opens the user's own UPI app, and reads bank SMS if allowed. */
 class MainActivity : FlutterActivity() {
     private var pendingPayment: MethodChannel.Result? = null
+    private var pendingReturn: MethodChannel.Result? = null
+    private var leftForUpiApp = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,6 +31,7 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("package")!!,
                         result,
                     )
+                    "open" -> open(call.argument<String>("package")!!, result)
                     else -> result.notImplemented()
                 }
             }
@@ -101,8 +104,41 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Opens the app like its own icon does, and answers once the user is back. */
+    private fun open(packageName: String, result: MethodChannel.Result) {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+        if (intent == null) {
+            couldNotOpen(result)
+            return
+        }
+        pendingReturn?.success(null)
+        pendingReturn = result
+        leftForUpiApp = false
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            couldNotOpen(result)
+        } catch (e: SecurityException) {
+            couldNotOpen(result)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        leftForUpiApp = pendingReturn != null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!leftForUpiApp) return
+        leftForUpiApp = false
+        pendingReturn?.success(null)
+        pendingReturn = null
+    }
+
     private fun couldNotOpen(result: MethodChannel.Result) {
         pendingPayment = null
+        pendingReturn = null
         result.error("no_app", "This UPI app could not be opened", null)
     }
 

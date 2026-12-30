@@ -29,6 +29,8 @@ Needs Flutter 3.32.8 or newer.
 - **Web guards**: Wrap all notification, SMS and permission calls in `if (!kIsWeb)` checks to prevent web runtime crashes.
 - **Partial updates**: Location arrives after a payment is saved. Always use `AppDatabase.instance.updatePaymentFields()`, never a whole-row write, so it can't overwrite what the user typed.
 - **Payments are saved before the UPI app opens**, as `started`. Android may close the app during the payment; `unconfirmedProvider` then asks the user what happened.
+- **UPI apps refuse `upi://pay` links to personal UPI IDs** ("UPI risk policy", seen on Paytm and PhonePe). Only `UpiQr.isBusiness` QRs may use `UpiLauncher.pay`; everything else goes through `UpiLauncher.open`, where the user scans inside the UPI app. Never add or change parameters to make a QR look like a business.
+- **Unknown amounts**: a payment started with "Skip scan" is saved with amount 0 until the user is back. Check `Payment.amountUnknown` before showing the amount of a `started` payment.
 - **Signed QRs** (`sign=` in the link) must reach the UPI app unchanged. Changing even the amount makes it reject them. See `UpiQr.payUri`.
 - **Photos**: the database stores file names, never full paths. Read and write them through `PhotoStore`.
 - **Backups** copy every table. After a schema change, raise the database version and check `exportAll`/`importAll`.

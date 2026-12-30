@@ -20,6 +20,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 final onePixel = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
+/// A registered business's QR, the only kind UPI apps let us pay directly.
+const businessQr = 'upi://pay?pa=ramesh@paytm&pn=Ramesh%20Kumar&mc=5814';
+
 class FakeUpi implements UpiLauncher {
   UpiOutcome outcome = UpiOutcome.success;
   bool missing = false;
@@ -36,6 +39,12 @@ class FakeUpi implements UpiLauncher {
     if (missing) throw PlatformException(code: 'no_app');
     opened.add('$package $uri');
     return outcome;
+  }
+
+  @override
+  Future<void> open(String package) async {
+    if (missing) throw PlatformException(code: 'no_app');
+    opened.add(package);
   }
 }
 
@@ -161,7 +170,8 @@ class Harness {
     }
     await tapText('fake scan');
     await type(find.byType(TextField), amount);
-    await tap(find.textContaining('with GPay'));
+    await tapText('Open GPay to pay');
+    await tapText('Yes, paid');
     if (tag != null) await tapText(tag);
     await tapText('fake shutter');
   }

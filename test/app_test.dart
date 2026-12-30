@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:split_snap/core/upi/upi_launcher.dart';
+import 'package:split_snap/providers/settings_provider.dart';
+import 'package:split_snap/screens/pay/amount_screen.dart';
 import 'support/harness.dart';
 
 void main() {
@@ -17,8 +21,8 @@ void main() {
     await app.open();
     await app.payFor('120', tag: 'Food');
 
-    expect(app.upi.opened.single,
-        'gpay upi://pay?pa=ramesh@paytm&pn=Ramesh%20Kumar&am=120.00&cu=INR');
+    // A personal QR: the UPI app is opened plainly, never with a pay link.
+    expect(app.upi.opened.single, 'gpay');
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('₹120 · 1 payment · Sarojini Nagar'), findsOneWidget);
     expect(find.text('🍜 Food'), findsOneWidget);
@@ -31,7 +35,8 @@ void main() {
     await app.open();
     await app.tapText('fake scan');
     await app.type(find.byType(TextField), '20');
-    await app.tap(find.textContaining('with GPay'));
+    await app.tap(find.text('Open GPay to pay'));
+    await app.tapText('Yes, paid');
     await app.tapText('Skip');
     expect(find.text('Ramesh Kumar'), findsOneWidget);
     expect(find.text('What was this? Tap to add it.'), findsOneWidget);
@@ -55,7 +60,7 @@ void main() {
   });
 
   testWidgets("asks when the UPI app doesn't say, and forgets a no", (t) async {
-    final app = harness(t);
+    final app = harness(t)..nextQr = businessQr;
     app.upi.outcome = UpiOutcome.unknown;
     await app.open();
     await app.tapText('fake scan');
@@ -69,7 +74,7 @@ void main() {
   });
 
   testWidgets('a declined payment can be saved if paid another way', (t) async {
-    final app = harness(t);
+    final app = harness(t)..nextQr = businessQr;
     app.upi.outcome = UpiOutcome.failed;
     await app.open();
     await app.tapText('fake scan');
@@ -82,7 +87,7 @@ void main() {
   });
 
   testWidgets("a UPI app that won't open leaves nothing behind", (t) async {
-    final app = harness(t);
+    final app = harness(t)..nextQr = businessQr;
     app.upi.missing = true;
     await app.open();
     await app.tapText('fake scan');
@@ -94,7 +99,7 @@ void main() {
   });
 
   testWidgets('asks later if the app was closed during a payment', (t) async {
-    final app = harness(t);
+    final app = harness(t)..nextQr = businessQr;
     app.upi.outcome = UpiOutcome.unknown;
     await app.open();
     await app.tapText('fake scan');
@@ -108,9 +113,111 @@ void main() {
     expect(find.textContaining('₹250 · 1 payment'), findsOneWidget);
   });
 
+  testWidgets('a business QR is paid straight from the scan', (t) async {
+    final app = harness(t)..nextQr = businessQr;
+    await app.open();
+    await app.tapText('fake scan');
+    await app.type(find.byType(TextField), '120');
+    await app.tapText('Pay ₹120 with GPay');
+    expect(app.upi.opened.single, 'gpay $businessQr&am=120.00&cu=INR');
+    expect(find.text('What did you get?'), findsOneWidget);
+  });
+
+  testWidgets('a blocked payment moves into the UPI app, now and next time',
+      (t) async {
+    final app = harness(t)..nextQr = businessQr;
+    app.upi.outcome = UpiOutcome.failed;
+    await app.open();
+    await app.tapText('fake scan');
+    await app.type(find.byType(TextField), '250');
+    await app.tapText('Pay ₹250 with GPay');
+    await app.tapText('Scan it in GPay');
+    expect(app.upi.opened.last, 'gpay');
+    await app.tapText('Yes, paid');
+    await app.tapText('fake shutter');
+    expect(find.text('₹250 · 1 payment · Sarojini Nagar'), findsOneWidget);
+
+    await app.tap(find.bySemanticsLabel('Pay'));
+    await app.tapText('fake scan');
+    expect(find.text('Open GPay to pay'), findsOneWidget);
+    expect(find.textContaining("scan this QR once more in GPay"), findsOneWidget);
+  });
+
+  testWidgets('pay without scanning here: amount after, then snap', (t) async {
+    final app = harness(t);
+    await app.open();
+    await app.tapText('Skip scan, open UPI app');
+    await app.tapText('PhonePe');
+    expect(app.upi.opened.single, 'phonepe');
+    expect(find.text('How much was it?'), findsOneWidget);
+    await app.type(find.byType(TextField), '60');
+    await app.tapText('Save');
+    expect(find.text('What did you get?'), findsOneWidget);
+    expect(find.text('₹60'), findsOneWidget);
+    await app.tapText('Chai');
+    await app.tapText('fake shutter');
+    expect(find.text('₹60 · 1 payment · Sarojini Nagar'), findsOneWidget);
+
+    // Next time the same app is one tap away.
+    await app.tap(find.bySemanticsLabel('Pay'));
+    await app.tapText('Skip scan, open PhonePe');
+    await app.tapText("I didn't pay");
+    await app.tapText('My day');
+    expect(find.text('₹60 · 1 payment · Sarojini Nagar'), findsOneWidget);
+  });
+
+  testWidgets("the bank's SMS fills in the amount by itself", (t) async {
+    final app = harness(t);
+    final messenger = t.binding.defaultBinaryMessenger;
+    const sms = MethodChannel('splitsnap/sms');
+    messenger.setMockMethodCallHandler(sms, (call) async => switch (call.method) {
+          'supported' => true,
+          _ => [
+              {
+                'id': 1,
+                'sender': 'VM-HDFCBK-S',
+                'body': 'Rs 60.00 debited via UPI to SHARMA TEA STALL',
+                'date': app.now
+                    .add(const Duration(minutes: 1))
+                    .millisecondsSinceEpoch,
+              }
+            ],
+        });
+    addTearDown(() => messenger.setMockMethodCallHandler(sms, null));
+
+    // Off while the app starts, so the SMS arrives during the payment.
+    await app.open(prefs: {'last_upi_app': 'gpay'});
+    await app.tapText('Skip scan, open GPay');
+    expect(find.text('How much was it?'), findsOneWidget);
+    final all = ProviderScope.containerOf(t.element(find.byType(AmountScreen)));
+    await all.read(settingsProvider.notifier).setSmsBackup(true);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await app.settle();
+    expect(find.text('₹60 · Sharma Tea Stall'), findsOneWidget);
+    await app.tapText('fake shutter');
+    expect(find.text('₹60 · 1 payment · Sarojini Nagar'), findsOneWidget);
+  });
+
+  testWidgets('asks for the amount later if the app was closed', (t) async {
+    final app = harness(t);
+    await app.open(prefs: {'last_upi_app': 'gpay'});
+    await app.tapText('Skip scan, open GPay');
+
+    await app.start(); // Android closed us while the UPI app was open.
+    expect(find.text('Did you pay for something?'), findsOneWidget);
+    await app.tapText('Yes, paid');
+    await app.type(find.byType(TextField), '45');
+    await app.tapText('Save');
+    await app.tapText('fake shutter');
+    expect(find.text('₹45 · 1 payment · Sarojini Nagar'), findsOneWidget);
+  });
+
   testWidgets('looks for the place again if it was missed while scanning',
       (t) async {
-    final app = harness(t)..place = null;
+    final app = harness(t)
+      ..place = null
+      ..nextQr = businessQr;
     await app.open();
     await app.tapText('fake scan');
     await app.type(find.byType(TextField), '40');
@@ -257,6 +364,10 @@ void main() {
     await app.open(
         size: const Size(320, 600), textScale: 1.4,
         prefs: {'my_name': 'Ankit Kumar Sharma', 'my_vpa': 'ankitsharma.long@okhdfcbank'});
+    await app.tapText('Skip scan, open UPI app');
+    await app.tapText('GPay');
+    await app.start(); // Leaves the "did you pay?" card on the scanner.
+    await app.tapText("No, it didn't");
     await app.payFor('123456.50',
         tag: 'Food', qr: 'upi://pay?pa=a@b&pn=Shri%20Balaji%20Sweets%20And%20Restaurant');
     await app.tapText('🍜 Food');

@@ -36,6 +36,10 @@ abstract class UpiLauncher {
 
   /// Opens [package] on [uri] and completes when the user comes back.
   Future<UpiOutcome> pay(String uri, String package);
+
+  /// Opens [package] the way its own icon does, so the user can scan inside
+  /// it, and completes when the user comes back.
+  Future<void> open(String package);
 }
 
 /// Talks to `MainActivity.kt`. Android only; elsewhere no apps are reported.
@@ -68,4 +72,8 @@ class AndroidUpiLauncher implements UpiLauncher {
         .invokeMethod<String>('pay', {'uri': uri, 'package': package});
     return parseUpiResponse(response);
   }
+
+  @override
+  Future<void> open(String package) =>
+      _channel.invokeMethod<void>('open', {'package': package});
 }

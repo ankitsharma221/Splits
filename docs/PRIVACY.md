@@ -21,11 +21,11 @@ Your own UPI app makes every payment. SplitSnap never sees your UPI PIN, bank lo
 ## Permissions
 
 - **Camera**: to scan QRs and take photos.
-- **Location**: read once when you scan a shop, to remember where you were. Never read in the background.
+- **Location**: read once each time you pay from SplitSnap, to remember where you were. Never read in the background.
 - **Microphone**: only while you speak your line for the day.
 - **Contacts**: only when you choose friends to split with. Only the people you pick are saved.
 - **Notifications**: one reminder at night, on days you paid for something. It never shows amounts or names.
-- **SMS**: only in versions of the app that offer it, and only if you turn it on. Bank messages are read on your phone to find payments you forgot to scan. Only the payment is saved, not the message.
+- **SMS**: only in versions of the app that offer it, and only if you turn it on. Bank messages are read on your phone to find payments you forgot to add, and to fill in amounts. Only the payment is saved, not the message.
 
 ## Google services on your phone
 

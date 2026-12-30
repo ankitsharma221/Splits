@@ -54,7 +54,11 @@ class SmsPlan {
 
   /// Payment id → SMS id, for payments we already had.
   final Map<int, int> matched;
-  const SmsPlan(this.toAdd, this.matched);
+
+  /// Payment id → what the bank said, for matched payments whose amount the
+  /// user hadn't typed yet.
+  final Map<int, Payment> filled;
+  const SmsPlan(this.toAdd, this.matched, this.filled);
 }
 
 /// The bank's SMS can lag behind the scan by a few minutes.
@@ -67,6 +71,7 @@ SmsPlan planSmsBackup(List<BankSms> messages, List<Payment> existing) {
   final open = [for (final p in existing) if (p.smsId == null) p];
   final toAdd = <Payment>[];
   final matched = <int, int>{};
+  final filled = <int, Payment>{};
 
   final inOrder = [...messages]
     ..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
@@ -77,25 +82,28 @@ SmsPlan planSmsBackup(List<BankSms> messages, List<Payment> existing) {
     if (found == null) continue;
 
     Duration gap(Payment p) => p.paidAt.difference(found.detectedAt).abs();
-    final candidates = open
-        .where((p) =>
-            (p.amount - found.amount).abs() < 0.005 && gap(p) <= _matchWindow)
-        .toList()
-      ..sort((a, b) => gap(a).compareTo(gap(b)));
+    Payment? closest(bool Function(Payment) test) =>
+        (open.where((p) => test(p) && gap(p) <= _matchWindow).toList()
+              ..sort((a, b) => gap(a).compareTo(gap(b))))
+            .firstOrNull;
 
-    if (candidates.isNotEmpty) {
-      open.remove(candidates.first);
-      matched[candidates.first.id!] = sms.id;
-    } else {
-      toAdd.add(Payment(
-        amount: found.amount,
-        payeeName: found.merchant,
-        payeeVpa: found.vpa,
-        source: PaymentSource.sms,
-        smsId: sms.id,
-        paidAt: found.detectedAt,
-      ));
+    final fromBank = Payment(
+      amount: found.amount,
+      payeeName: found.merchant,
+      payeeVpa: found.vpa,
+      source: PaymentSource.sms,
+      smsId: sms.id,
+      paidAt: found.detectedAt,
+    );
+    final same = closest((p) => (p.amount - found.amount).abs() < 0.005) ??
+        closest((p) => p.amountUnknown);
+    if (same == null) {
+      toAdd.add(fromBank);
+      continue;
     }
+    open.remove(same);
+    matched[same.id!] = sms.id;
+    if (same.amountUnknown) filled[same.id!] = fromBank;
   }
-  return SmsPlan(toAdd, matched);
+  return SmsPlan(toAdd, matched, filled);
 }

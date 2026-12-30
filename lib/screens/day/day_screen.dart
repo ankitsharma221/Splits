@@ -422,7 +422,7 @@ class _Moment extends StatelessWidget {
       : payment.title;
 
   String get _subtitle => [
-        if (payment.title != payment.shopName && payment.shopName != 'Payment')
+        if (payment.title != payment.shopName && payment.hasShop)
           payment.shopName,
         if (payment.source == PaymentSource.sms) 'from SMS',
       ].join(' · ');

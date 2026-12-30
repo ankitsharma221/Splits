@@ -18,7 +18,7 @@ class PrivacyScreen extends StatelessWidget {
     ),
     (
       'Location, only while paying',
-      'When you scan a shop, SplitSnap saves where you are. To turn that into '
+      'When you pay from here, SplitSnap saves where you are. To turn that into '
           "a place name, your phone asks Google's map service. It never "
           'follows you in the background.',
     ),
@@ -35,8 +35,9 @@ class PrivacyScreen extends StatelessWidget {
     ),
     (
       'SMS, only if you turn it on',
-      'Some versions can read bank SMS to find payments you forgot to scan. '
-          'They are read on the phone, and only the payment is kept.',
+      'Some versions can read bank SMS to find payments you forgot to add, '
+          'and to fill in amounts. They are read on the phone, and only the '
+          'payment is kept.',
     ),
     (
       'You decide what leaves',

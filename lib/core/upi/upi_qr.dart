@@ -11,12 +11,18 @@ class UpiQr {
   /// anything in them (even adding an amount) would make them invalid.
   final bool isSigned;
 
+  /// Whether this is a registered business's QR. UPI apps refuse payments
+  /// that another app starts to anyone else: a person, or a small shop using a
+  /// personal QR. Those have to be scanned inside the UPI app itself.
+  final bool isBusiness;
+
   const UpiQr._({
     required String query,
     required this.payeeVpa,
     this.payeeName,
     this.amount,
     required this.isSigned,
+    required this.isBusiness,
   }) : _query = query;
 
   static final _scheme = RegExp(r'^upi://pay/?\?', caseSensitive: false);
@@ -41,12 +47,16 @@ class UpiQr {
 
     final amount = double.tryParse(params['am'] ?? '');
     final name = params['pn'] ?? '';
+    final signed = (params['sign'] ?? '').isNotEmpty;
+    // The merchant category. All zeros means the shop isn't registered.
+    final category = int.tryParse(params['mc'] ?? '') ?? 0;
     return UpiQr._(
       query: query,
       payeeVpa: vpa,
       payeeName: name.isEmpty ? null : name,
       amount: amount != null && amount > 0 ? amount : null,
-      isSigned: (params['sign'] ?? '').isNotEmpty,
+      isSigned: signed,
+      isBusiness: signed || category != 0,
     );
   }
 

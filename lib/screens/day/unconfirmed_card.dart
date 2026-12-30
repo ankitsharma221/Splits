@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/payments_provider.dart';
+import '../pay/amount_screen.dart';
 
 /// Asks about payments that were cut off halfway, e.g. because Android closed
 /// SplitSnap while the UPI app was open.
@@ -23,20 +24,32 @@ class UnconfirmedCards extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Did this one go through?', style: display(20)),
+            Text(
+                payment.amountUnknown
+                    ? 'Did you pay for something?'
+                    : 'Did this one go through?',
+                style: display(20)),
             const SizedBox(height: 4),
             Text(
-                '${money(payment.amount)} · ${payment.shopName} · ${clock(payment.paidAt)}',
+                payment.amountUnknown
+                    ? 'You opened your UPI app at ${clock(payment.paidAt)}'
+                    : '${money(payment.amount)} · ${payment.shopName} · ${clock(payment.paidAt)}',
                 style: const TextStyle(color: AppColors.muted, fontSize: 15)),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
-                  onPressed: () => notifier.confirm(payment.id!),
+                  onPressed: () => payment.amountUnknown
+                      ? Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                              builder: (_) => AmountScreen(payment: payment)))
+                      : notifier.confirm(payment.id!),
                   child: const Text('Yes, paid'),
                 ),
-                const SizedBox(width: 4),
                 TextButton(
                   onPressed: () => notifier.remove(payment),
                   child: const Text("No, it didn't"),
