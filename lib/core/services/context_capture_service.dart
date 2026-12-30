@@ -1,19 +1,15 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:network_info_plus/network_info_plus.dart';
 
 class ContextCaptureService {
   static final ContextCaptureService instance = ContextCaptureService._();
   ContextCaptureService._();
 
-  final _networkInfo = NetworkInfo();
-
-  /// Captures GPS + WiFi. Retries GPS up to [maxRetries] times with [retryDelay].
+  /// Finds out where the phone is. Retries GPS up to [maxRetries] times with [retryDelay].
   Future<CapturedContext> capture({
     int maxRetries = 3,
     Duration retryDelay = const Duration(seconds: 30),
   }) async {
-    final wifi = await _getWifiName();
     Position? position;
 
     for (int i = 0; i < maxRetries; i++) {
@@ -31,7 +27,6 @@ class ContextCaptureService {
       latitude: position?.latitude,
       longitude: position?.longitude,
       locationName: locationName,
-      wifiName: wifi,
     );
   }
 
@@ -53,6 +48,18 @@ class ContextCaptureService {
         ),
       );
     } catch (_) {
+      return _recentPosition();
+    }
+  }
+
+  /// Where the phone last was, if that's recent enough to be the same shop.
+  /// Helps indoors, where a fresh fix can take too long.
+  Future<Position?> _recentPosition() async {
+    try {
+      final last = await Geolocator.getLastKnownPosition();
+      final age = last == null ? null : DateTime.now().difference(last.timestamp);
+      return age != null && age < const Duration(minutes: 10) ? last : null;
+    } catch (_) {
       return null;
     }
   }
@@ -71,28 +78,16 @@ class ContextCaptureService {
       return null;
     }
   }
-
-  Future<String?> _getWifiName() async {
-    try {
-      final ssid = await _networkInfo.getWifiName();
-      // Android returns SSID wrapped in quotes — strip them
-      return ssid?.replaceAll('"', '');
-    } catch (_) {
-      return null;
-    }
-  }
 }
 
 class CapturedContext {
   final double? latitude;
   final double? longitude;
   final String? locationName;
-  final String? wifiName;
 
   const CapturedContext({
     this.latitude,
     this.longitude,
     this.locationName,
-    this.wifiName,
   });
 }

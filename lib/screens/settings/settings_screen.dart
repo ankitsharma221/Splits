@@ -1,317 +1,348 @@
-import 'package:flutter/material.dart' hide Split;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../../core/database/app_database.dart';
-import '../../core/utils/upi_parser.dart';
-import '../../models/split.dart';
-import '../split_popup/split_popup.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../core/services/backup_service.dart';
+import '../../core/services/reminder_service.dart';
+import '../../core/services/sms_backup.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/upi/upi_id.dart';
+import '../../providers/days_provider.dart';
+import '../../providers/payments_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../providers/splits_provider.dart';
+import '../../widgets/common.dart';
+import 'privacy_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+final smsSupportedProvider =
+    FutureProvider<bool>((_) => SmsInbox.isSupported());
+
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool _bubbleEnabled = true;
-  bool _autoSave = true;
-  Map<String, bool> _perms = {};
-  int _totalSplitsCount = 0;
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _busy = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadAll();
-  }
+  SettingsNotifier get _settings => ref.read(settingsProvider.notifier);
 
-  Future<void> _loadAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    final sms = await Permission.sms.status;
-    final location = await Permission.location.status;
-    final contacts = await Permission.contacts.status;
-    final notification = await Permission.notification.status;
-    final all = await AppDatabase.instance.getAllSplits();
-
-    if (!mounted) return;
-    setState(() {
-      _bubbleEnabled = prefs.getBool('bubble_enabled') ?? true;
-      _autoSave = prefs.getBool('auto_save') ?? true;
-      _totalSplitsCount = all.length;
-      _perms = {
-        'SMS Detection': sms.isGranted,
-        'Location Context': location.isGranted,
-        'Contacts Access': contacts.isGranted,
-        'Push Notifications': notification.isGranted,
-      };
-    });
-  }
-
-  Future<void> _saveToggle(String key, bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(key, value);
-  }
-
-  Future<void> _simulatePayment() async {
-    const sampleSms =
-        'Dear SBI User, your A/C 9876 has been debited for Rs 580.00 on 03Nov26 by UPI to BLUE TOKAI COFFEE ref no 432109876543.';
-    final payment = UpiParser.parse(sampleSms, 'SBIINB');
-
-    if (payment != null) {
-      final split = Split(
-        amount: payment.amount,
-        merchant: payment.merchant,
-        bankName: payment.bankName,
-        upiRef: payment.upiRef,
-        isComplete: false,
-        createdAt: payment.detectedAt,
-      );
-      final id = await AppDatabase.instance.insertSplit(split);
-      await _loadAll();
-
-      if (mounted) {
-        SplitPopup.show(
+  Future<void> _edit(
+    String title,
+    String value,
+    Future<void> Function(String) save, {
+    String? hint,
+    String? Function(String)? check,
+  }) =>
+      showSheet<void>(
           context,
-          splitId: id,
-          amount: payment.amount,
-          merchant: payment.merchant,
-        );
+          _EditSheet(
+              title: title, value: value, hint: hint, check: check, save: save));
+
+  Future<void> _setReminder(bool on) async {
+    await _settings.setReminderOn(on);
+    if (!on) return;
+    final allowed = await ReminderService.instance.askPermission();
+    if (!allowed && !kIsWeb && mounted) {
+      toast(context, 'Turn on notifications for SplitSnap in phone settings.');
+    }
+  }
+
+  Future<void> _setSms(bool on) async {
+    if (on && !(await Permission.sms.request()).isGranted) {
+      if (mounted) {
+        toast(context, 'Allow SMS for SplitSnap in phone settings first.');
       }
+      return;
+    }
+    await _settings.setSmsBackup(on);
+    if (!on) return;
+    final before = (await ref.read(paymentsProvider.future)).length;
+    await ref.read(paymentsProvider.notifier).syncSms();
+    final found = (await ref.read(paymentsProvider.future)).length - before;
+    if (mounted) {
+      toast(context, found == 0
+          ? 'On. Nothing missing from the last 7 days.'
+          : 'On. Added $found payment${found == 1 ? '' : 's'} from the last 7 days.');
+    }
+  }
+
+  Future<void> _backUp() async {
+    setState(() => _busy = true);
+    try {
+      final zip = await BackupService.create();
+      final now = ref.read(nowProvider)();
+      final name = 'splitsnap-${DateFormat('yyyy-MM-dd').format(now)}.zip';
+      final result = await SharePlus.instance.share(ShareParams(
+        files: [XFile.fromData(zip, mimeType: 'application/zip', name: name)],
+        fileNameOverrides: [name],
+      ));
+      if (result.status != ShareResultStatus.dismissed) {
+        await _settings.setLastBackup(now);
+      }
+    } catch (_) {
+      if (mounted) toast(context, "Couldn't make the backup. Check free space.");
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    final picked = await FilePicker.pickFiles(
+        type: FileType.custom, allowedExtensions: ['zip'], withData: true);
+    final Uint8List? bytes = picked?.files.firstOrNull?.bytes;
+    if (bytes == null || !mounted) return;
+    final sure = await confirmDelete(context,
+        title: 'Replace everything?',
+        body: 'The backup takes the place of all days, photos and splits on '
+            'this phone.',
+        action: 'Replace');
+    if (!sure) return;
+    setState(() => _busy = true);
+    try {
+      await BackupService.restore(bytes);
+      ref
+        ..invalidate(paymentsProvider)
+        ..invalidate(dayNotesProvider)
+        ..invalidate(splitsProvider);
+      if (mounted) toast(context, 'Your days are back.');
+    } on BackupException catch (e) {
+      if (mounted) toast(context, e.message);
+    } catch (_) {
+      if (mounted) {
+        toast(context, "Couldn't restore that file. Nothing was changed.");
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = ref.watch(settingsProvider);
+    final smsSupported = ref.watch(smsSupportedProvider).valueOrNull ?? false;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0B132B),
-        leading: const BackButton(color: Colors.white),
-        title: const Text(
-          'Settings & Privacy',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-          ),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      appBar: AppBar(title: const Text('Settings')),
+      body: Stack(
         children: [
-          // ── Testing & Simulation ───────────────────────────────────────
-          const _SectionHeader('DEVELOPER & TESTING'),
-          _card(
+          ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
             children: [
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text('⚡', style: TextStyle(fontSize: 20)),
+              const _Section('Getting paid back'),
+              _Row(
+                icon: Icons.person_outline,
+                title: 'Your name',
+                value: s.myName.isEmpty ? 'Add' : s.myName,
+                onTap: () => _edit('Your name', s.myName, _settings.setMyName,
+                    hint: 'Shown on your bill cards'),
+              ),
+              _Row(
+                icon: Icons.qr_code_2,
+                title: 'Your UPI ID',
+                value: s.myVpa.isEmpty ? 'Add' : s.myVpa,
+                onTap: () => _edit('Your UPI ID', s.myVpa, _settings.setMyVpa,
+                    hint: 'name@okaxis',
+                    check: (v) => v.isEmpty || isUpiId(v)
+                        ? null
+                        : 'It looks like name@okaxis. Check it in your UPI app.'),
+              ),
+              const _Section('Remembering'),
+              _SwitchRow(
+                icon: Icons.nights_stay_outlined,
+                title: 'Night reminder',
+                body: 'One quiet nudge on days you paid for something.',
+                value: s.reminderOn,
+                onChanged: _setReminder,
+              ),
+              if (s.reminderOn)
+                _Row(
+                  icon: Icons.schedule,
+                  title: 'Remind me at',
+                  value: s.reminderTime.format(context),
+                  onTap: () async {
+                    final time = await showTimePicker(
+                        context: context, initialTime: s.reminderTime);
+                    if (time != null) await _settings.setReminderTime(time);
+                  },
                 ),
-                title: const Text(
-                  'Simulate UPI Payment',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              if (smsSupported)
+                _SwitchRow(
+                  icon: Icons.sms_outlined,
+                  title: 'SMS backup',
+                  body: 'Adds payments you forgot to scan, from bank SMS. '
+                      'Read on this phone only.',
+                  value: s.smsBackup,
+                  onChanged: _setSms,
                 ),
-                subtitle: const Text(
-                  'Test auto-detection & popup instantly',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                ),
-                trailing: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: _simulatePayment,
-                  child: const Text(
-                    'Simulate',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                  ),
-                ),
+              const _Section('Your data'),
+              _Row(
+                icon: Icons.upload_outlined,
+                title: 'Back up',
+                value: s.lastBackup == null
+                    ? 'Never'
+                    : DateFormat('d MMM y').format(s.lastBackup!),
+                onTap: _busy ? null : _backUp,
+              ),
+              _Row(
+                icon: Icons.download_outlined,
+                title: 'Restore a backup',
+                onTap: _busy ? null : _restore,
+              ),
+              _Row(
+                icon: Icons.lock_outline,
+                title: 'Privacy',
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => const PrivacyScreen())),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Everything lives on this phone. If you lose it without a '
+                'backup, your days are gone.',
+                style: TextStyle(
+                    color: AppColors.muted, fontSize: 15, height: 1.4),
               ),
             ],
           ),
-
-          const SizedBox(height: 18),
-
-          // ── Automation & Behaviour ─────────────────────────────────────
-          const _SectionHeader('AUTOMATION PREFERENCES'),
-          _card(
-            children: [
-              SwitchListTile(
-                title: const Text(
-                  'Show Floating Bubble',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-                subtitle: const Text(
-                  'Discreet green circle appears when payment is detected',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                ),
-                value: _bubbleEnabled,
-                activeColor: const Color(0xFF059669),
-                onChanged: (v) {
-                  setState(() => _bubbleEnabled = v);
-                  _saveToggle('bubble_enabled', v);
-                },
-              ),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
-              SwitchListTile(
-                title: const Text(
-                  'Auto-Archive Unallocated Splits',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-                subtitle: const Text(
-                  'Saves with venue location & time after 3 minutes',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                ),
-                value: _autoSave,
-                activeColor: const Color(0xFF059669),
-                onChanged: (v) {
-                  setState(() => _autoSave = v);
-                  _saveToggle('auto_save', v);
-                },
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 18),
-
-          // ── Permissions ────────────────────────────────────────────────
-          const _SectionHeader('DEVICE PERMISSIONS'),
-          _card(
-            children: _perms.entries.map((e) {
-              return ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: e.value
-                        ? const Color(0xFFD1FAE5)
-                        : const Color(0xFFFEE2E2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    e.value ? Icons.check : Icons.close,
-                    size: 16,
-                    color: e.value
-                        ? const Color(0xFF059669)
-                        : const Color(0xFFEF4444),
-                  ),
-                ),
-                title: Text(
-                  e.key,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                ),
-                trailing: e.value
-                    ? const Text(
-                        'Active',
-                        style: TextStyle(
-                          color: Color(0xFF059669),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      )
-                    : TextButton(
-                        onPressed: () async {
-                          await openAppSettings();
-                          await _loadAll();
-                        },
-                        child: const Text(
-                          'Enable',
-                          style: TextStyle(
-                            color: Color(0xFFEF4444),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 18),
-
-          // ── Security & Integrity ───────────────────────────────────────
-          const _SectionHeader('PRIVACY & STORAGE'),
-          _card(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.lock_outline_rounded,
-                    color: Color(0xFF059669)),
-                title: const Text(
-                  '100% Offline Database',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                ),
-                subtitle: Text(
-                  'Stored locally on your device ($_totalSplitsCount splits recorded)',
-                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                ),
-              ),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
-              const ListTile(
-                leading: Icon(Icons.verified_user_outlined,
-                    color: Color(0xFF059669)),
-                title: Text(
-                  'No Cloud or Tracking',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                ),
-                subtitle: Text(
-                  'Zero analytics, zero tracking, no bank credentials needed.',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 40),
+          if (_busy) const Center(child: CircularProgressIndicator()),
         ],
       ),
-    );
-  }
-
-  Widget _card({required List<Widget> children}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(children: children),
     );
   }
 }
 
-class _SectionHeader extends StatelessWidget {
+class _Section extends StatelessWidget {
   final String title;
-  const _SectionHeader(this.title);
+  const _Section(this.title);
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF94A3B8),
-          letterSpacing: 1.1,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 4),
+        child: Text(title, style: display(20)),
+      );
+}
+
+class _Row extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? value;
+  final VoidCallback? onTap;
+  const _Row({required this.icon, required this.title, this.value, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        onTap: onTap,
+        leading: Icon(icon, color: AppColors.ink),
+        title: Text(title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (value != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: Text(value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: AppColors.muted, fontSize: 15)),
+              ),
+            const Icon(Icons.chevron_right, color: AppColors.muted),
+          ],
         ),
-      ),
-    );
+      );
+}
+
+class _SwitchRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String body;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: value,
+        onChanged: onChanged,
+        secondary: Icon(icon, color: AppColors.ink),
+        title: Text(title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        subtitle: Text(body,
+            style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+      );
+}
+
+class _EditSheet extends StatefulWidget {
+  final String title;
+  final String value;
+  final String? hint;
+  final String? Function(String)? check;
+  final Future<void> Function(String) save;
+  const _EditSheet({
+    required this.title,
+    required this.value,
+    required this.save,
+    this.hint,
+    this.check,
+  });
+
+  @override
+  State<_EditSheet> createState() => _EditSheetState();
+}
+
+class _EditSheetState extends State<_EditSheet> {
+  late final _text = TextEditingController(text: widget.value);
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
   }
+
+  Future<void> _save() async {
+    final value = _text.text.trim();
+    final error = widget.check?.call(value);
+    if (error != null) return setState(() => _error = error);
+    await widget.save(value);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.title, style: display(26)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _text,
+              autofocus: true,
+              autocorrect: false,
+              onSubmitted: (_) => _save(),
+              decoration: InputDecoration(
+                  hintText: widget.hint, errorText: _error, errorMaxLines: 2),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _save, child: const Text('Save')),
+          ],
+        ),
+      );
 }

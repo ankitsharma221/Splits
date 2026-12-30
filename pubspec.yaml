@@ -1,5 +1,5 @@
 name: split_snap
-description: Auto-detect UPI payments and split instantly with friends.
+description: Remember your day through what you paid for, then split it with friends.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -17,31 +17,22 @@ dependencies:
   # State management
   flutter_riverpod: ^2.5.1
 
-  # SMS reading (telephony was discontinued — using flutter_sms_inbox instead)
-  flutter_sms_inbox: ^1.0.3
-
-  # Background service
-  flutter_background_service: ^5.1.0
-  flutter_background_service_android: ^6.3.1
-
-  # Floating bubble / overlay
-  flutter_overlay_window: ^0.5.0
-
   # Location
   geolocator: ^13.0.0
   geocoding: ^3.0.0
 
   # WiFi name
-  network_info_plus: ^6.1.0
 
   # Contacts
   flutter_contacts: ^1.1.9+2
 
-  # Local notifications
-  flutter_local_notifications: ^18.0.0
-
   # Permissions
   permission_handler: ^12.0.0
+
+  # Scanning shop QRs, and snapping what was bought
+  mobile_scanner: ^7.0.0
+  camera: ^0.11.0
+  path_provider: ^2.1.3
 
   # Image picker (for photo attach)
   image_picker: ^1.1.2
@@ -58,13 +49,35 @@ dependencies:
   # Icons
   cupertino_icons: ^1.0.8
   sqflite_common_ffi_web: ^1.0.1+1
+  flutter_local_notifications: ^18.0.1
+  timezone: any
+  speech_to_text: ^7.4.0
+  share_plus: ^12.0.2
+  file_picker: ^11.0.3
+  archive: ^4.8.3
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  sqflite_common_ffi: ^2.3.3
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/images/
+  default-flavor: standard
+  fonts:
+    - family: Bricolage
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BricolageGrotesque-ExtraBold.ttf
+          weight: 800
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-Bold.ttf
+          weight: 700

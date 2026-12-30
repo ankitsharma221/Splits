@@ -1,11 +1,11 @@
 {
-    "name": "split_snap",
-    "short_name": "split_snap",
+    "name": "SplitSnap",
+    "short_name": "SplitSnap",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#17141F",
+    "theme_color": "#17141F",
+    "description": "Remember every small payment, then split the whole day with friends.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

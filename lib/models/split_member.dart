@@ -16,6 +16,17 @@ class SplitMember {
     this.isSettled = false,
   });
 
+  /// Name for people the user counted but didn't name.
+  static String groupName(int count) =>
+      count == 1 ? '1 friend' : '$count friends';
+
+  /// Whether this stands for people nobody named (see [groupName]).
+  bool get isGroup =>
+      phone == null && RegExp(r'^\d+ friends?$').hasMatch(name);
+
+  /// How many people this stands for.
+  int get headCount => isGroup ? int.parse(name.split(' ').first) : 1;
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -33,7 +44,7 @@ class SplitMember {
       splitId: map['split_id'],
       name: map['name'],
       phone: map['phone'],
-      amountOwed: map['amount_owed'],
+      amountOwed: (map['amount_owed'] as num).toDouble(),
       isSettled: map['is_settled'] == 1,
     );
   }

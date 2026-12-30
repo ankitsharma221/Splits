@@ -56,14 +56,14 @@ class Split {
   factory Split.fromMap(Map<String, dynamic> map) {
     return Split(
       id: map['id'],
-      amount: map['amount'],
+      amount: (map['amount'] as num).toDouble(),
       merchant: map['merchant'],
       bankName: map['bank_name'],
       upiRef: map['upi_ref'],
       note: map['note'],
       category: map['category'],
-      latitude: map['latitude'],
-      longitude: map['longitude'],
+      latitude: (map['latitude'] as num?)?.toDouble(),
+      longitude: (map['longitude'] as num?)?.toDouble(),
       locationName: map['location_name'],
       wifiName: map['wifi_name'],
       photoPath: map['photo_path'],

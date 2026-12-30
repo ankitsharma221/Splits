@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- SMS backup. Kept in its own flavor because Google Play restricts this
+         permission, and Play Protect in India can block apps that have it. -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
+</manifest>

@@ -1,24 +1,26 @@
 workflows:
-  android-debug-apk:
-    name: SplitSnap Debug APK
+  android-apk:
+    name: SplitSnap APK
     max_build_duration: 45
     instance_type: mac_mini_m2
     environment:
-      flutter: 3.27.4
+      flutter: 3.32.8
       java: 17
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
       - name: Analyze
         script: flutter analyze lib test
-      - name: Build debug APK
+      - name: Test
+        script: flutter test
+      - name: Build APK
         script: |
           flutter build apk \
-            --debug \
-            --target-platform android-arm,android-arm64 \
-            --android-skip-build-dependency-validation
+            --release \
+            --flavor standard \
+            --target-platform android-arm,android-arm64
     artifacts:
-      - build/app/outputs/flutter-apk/app-debug.apk
+      - build/app/outputs/flutter-apk/app-standard-release.apk
     publishing:
       email:
         recipients:
