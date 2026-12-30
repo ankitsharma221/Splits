@@ -22,7 +22,7 @@ class UnconfirmedCards extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
                 payment.amountUnknown
@@ -52,7 +52,7 @@ class UnconfirmedCards extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => notifier.remove(payment),
-                  child: const Text("No, it didn't"),
+                  child: Text(payment.amountUnknown ? 'No' : "No, it didn't"),
                 ),
               ],
             ),

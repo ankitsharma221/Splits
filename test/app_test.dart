@@ -367,7 +367,7 @@ void main() {
     await app.tapText('Skip scan, open UPI app');
     await app.tapText('GPay');
     await app.start(); // Leaves the "did you pay?" card on the scanner.
-    await app.tapText("No, it didn't");
+    await app.tapText('No');
     await app.payFor('123456.50',
         tag: 'Food', qr: 'upi://pay?pa=a@b&pn=Shri%20Balaji%20Sweets%20And%20Restaurant');
     await app.tapText('🍜 Food');
