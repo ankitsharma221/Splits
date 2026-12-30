@@ -47,50 +47,47 @@ class _PayScreenState extends ConsumerState<PayScreen> {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.secondary;
-    return AnnotatedRegion(
-      value: SystemUiOverlayStyle.light,
-      child: ColoredBox(
-        color: Colors.black,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (!_paying) ref.watch(qrScannerProvider)(_onScan),
-            IgnorePointer(
-              child: Center(
-                child: CustomPaint(
-                    size: const Size.square(250), painter: _Corners(accent)),
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!_paying) ref.watch(qrScannerProvider)(_onScan),
+          IgnorePointer(
+            child: Center(
+              child: CustomPaint(
+                  size: const Size.square(250), painter: _Corners(accent)),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 60),
+                    child: Text('Scan to pay',
+                        style: display(32, color: Colors.white)),
+                  ),
+                  const SizedBox(height: 16),
+                  const UnconfirmedCards(),
+                  const Spacer(),
+                  Center(
+                    child: Pill(
+                      label: 'Paid already? Add it',
+                      leading: const Icon(Icons.edit_outlined,
+                          size: 18, color: Colors.white),
+                      selected: false,
+                      onDark: true,
+                      onTap: () => showPaymentSheet(context),
+                    ),
+                  ),
+                ],
               ),
             ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 60),
-                      child: Text('Scan to pay',
-                          style: display(32, color: Colors.white)),
-                    ),
-                    const SizedBox(height: 16),
-                    const UnconfirmedCards(),
-                    const Spacer(),
-                    Center(
-                      child: Pill(
-                        label: 'Paid already? Add it',
-                        leading: const Icon(Icons.edit_outlined,
-                            size: 18, color: Colors.white),
-                        selected: false,
-                        onDark: true,
-                        onTap: () => showPaymentSheet(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -114,7 +111,12 @@ class _Corners extends CustomPainter {
       ..lineTo(0, r)
       ..arcToPoint(const Offset(r, 0), radius: const Radius.circular(r))
       ..lineTo(arm, 0);
-    for (final (sx, sy) in const [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)]) {
+    for (final (sx, sy) in const [
+      (1.0, 1.0),
+      (-1.0, 1.0),
+      (1.0, -1.0),
+      (-1.0, -1.0)
+    ]) {
       canvas
         ..save()
         ..translate(sx < 0 ? size.width : 0, sy < 0 ? size.height : 0)

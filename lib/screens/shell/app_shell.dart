@@ -108,16 +108,19 @@ class _AppShellState extends ConsumerState<AppShell>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(shellTabProvider.notifier).state = ShellTab.pay;
       },
-      child: Scaffold(
-        // Only the visible tab exists, so the camera is off elsewhere.
-        body: switch (tab) {
-          ShellTab.day => const DayScreen(),
-          ShellTab.pay => const PayScreen(),
-          ShellTab.friends => const FriendsScreen(),
-        },
-        bottomNavigationBar: _NavBar(
-          tab: tab,
-          onTap: (t) => ref.read(shellTabProvider.notifier).state = t,
+      child: AnnotatedRegion(
+        value: tab == ShellTab.pay ? lightBarIcons : darkBarIcons,
+        child: Scaffold(
+          // Only the visible tab exists, so the camera is off elsewhere.
+          body: switch (tab) {
+            ShellTab.day => const DayScreen(),
+            ShellTab.pay => const PayScreen(),
+            ShellTab.friends => const FriendsScreen(),
+          },
+          bottomNavigationBar: _NavBar(
+            tab: tab,
+            onTap: (t) => ref.read(shellTabProvider.notifier).state = t,
+          ),
         ),
       ),
     );

@@ -38,7 +38,7 @@ class _SnapScreenState extends ConsumerState<SnapScreen> {
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion(
-        value: SystemUiOverlayStyle.light,
+        value: lightBarIcons,
         child: Scaffold(
           backgroundColor: AppColors.ink,
           body: SafeArea(

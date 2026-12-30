@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart' hide Split;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -33,37 +32,37 @@ class FriendsScreen extends ConsumerWidget {
         ),
       );
     }
-    return AnnotatedRegion(
-      value: SystemUiOverlayStyle.dark,
-      child: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                  color: accent, borderRadius: BorderRadius.circular(32)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(total > 0 ? money(total) : "You're all square",
-                      style: display(total > 0 ? 52 : 36)),
-                  const SizedBox(height: 6),
-                  Text(total > 0 ? 'is coming back to you' : 'Nobody owes you anything',
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w600)),
-                ],
-              ),
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+                color: accent, borderRadius: BorderRadius.circular(32)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(total > 0 ? money(total) : "You're all square",
+                    style: display(total > 0 ? 52 : 36)),
+                const SizedBox(height: 6),
+                Text(
+                    total > 0
+                        ? 'is coming back to you'
+                        : 'Nobody owes you anything',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w600)),
+              ],
             ),
-            const SizedBox(height: 18),
-            for (final f in friends) _FriendRow(f),
-            const SizedBox(height: 22),
-            Text('Splits', style: display(22)),
-            const SizedBox(height: 6),
-            for (final s in splits) _SplitRow(s),
-          ],
-        ),
+          ),
+          const SizedBox(height: 18),
+          for (final f in friends) _FriendRow(f),
+          const SizedBox(height: 22),
+          Text('Splits', style: display(22)),
+          const SizedBox(height: 6),
+          for (final s in splits) _SplitRow(s),
+        ],
       ),
     );
   }

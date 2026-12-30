@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme/app_theme.dart';
@@ -28,14 +27,15 @@ class DayScreen extends ConsumerStatefulWidget {
 
 class _DayScreenState extends ConsumerState<DayScreen> {
   late final DateTime _today = dayOf(ref.read(nowProvider)());
-  late final _pages = PageController(
-      initialPage: _pageOf(ref.read(selectedDayProvider)));
+  late final _pages =
+      PageController(initialPage: _pageOf(ref.read(selectedDayProvider)));
 
   // Counted in UTC, where every day is 24 hours long.
-  int _pageOf(DateTime day) => DateTime.utc(_today.year, _today.month, _today.day)
-      .difference(DateTime.utc(day.year, day.month, day.day))
-      .inDays
-      .clamp(0, 36500);
+  int _pageOf(DateTime day) =>
+      DateTime.utc(_today.year, _today.month, _today.day)
+          .difference(DateTime.utc(day.year, day.month, day.day))
+          .inDays
+          .clamp(0, 36500);
 
   DateTime _dayAt(int page) =>
       DateTime(_today.year, _today.month, _today.day - page);
@@ -73,74 +73,73 @@ class _DayPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final story = ref.watch(dayStoryProvider(day));
     final note = ref.watch(dayNoteProvider(day));
-    return AnnotatedRegion(
-      value: SystemUiOverlayStyle.dark,
-      child: story.when(
-        loading: () => const SizedBox.shrink(),
-        error: (_, __) => EmptyNote(
-          emoji: '😵',
-          title: "Couldn't open this day",
-          body: 'Your data is still on the phone. Close the app and open it again.',
-          action: OutlinedButton(
-              onPressed: () => ref.invalidate(paymentsProvider),
-              child: const Text('Try again')),
-        ),
-        data: (story) {
-          final unsplit = story.payments.any((p) => p.splitId == null);
-          final asking =
-              day == today && ref.watch(unconfirmedProvider).isNotEmpty;
-          return Column(
-            children: [
-              _Header(story: story, note: note, today: today),
-              Expanded(
-                child: story.isEmpty && note.isEmpty && !asking
-                    ? _EmptyDay(day: day, today: today)
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                        children: [
-                          if (asking)
-                            const Padding(
-                              padding: EdgeInsets.only(bottom: 16),
-                              child: UnconfirmedCards(),
-                            ),
-                          _DayLine(note: note, isToday: day == today),
-                          const SizedBox(height: 20),
-                          for (final (i, p) in story.payments.indexed)
-                            _Moment(p,
-                                color: dayColor(day),
-                                isLast: i == story.payments.length - 1),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: () => showPaymentSheet(context, day: day),
-                              icon: const Icon(Icons.add),
-                              label: const Text('Add something you missed'),
-                            ),
+    return story.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => EmptyNote(
+        emoji: '😵',
+        title: "Couldn't open this day",
+        body:
+            'Your data is still on the phone. Close the app and open it again.',
+        action: OutlinedButton(
+            onPressed: () => ref.invalidate(paymentsProvider),
+            child: const Text('Try again')),
+      ),
+      data: (story) {
+        final unsplit = story.payments.any((p) => p.splitId == null);
+        final asking =
+            day == today && ref.watch(unconfirmedProvider).isNotEmpty;
+        return Column(
+          children: [
+            _Header(story: story, note: note, today: today),
+            Expanded(
+              child: story.isEmpty && note.isEmpty && !asking
+                  ? _EmptyDay(day: day, today: today)
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                      children: [
+                        if (asking)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 16),
+                            child: UnconfirmedCards(),
                           ),
-                        ],
-                      ),
-              ),
-              if (unsplit)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                          backgroundColor: dayColor(day)),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => SplitScreen(day: day)),
-                      ),
-                      child: const Text('Split this day'),
+                        _DayLine(note: note, isToday: day == today),
+                        const SizedBox(height: 20),
+                        for (final (i, p) in story.payments.indexed)
+                          _Moment(p,
+                              color: dayColor(day),
+                              isLast: i == story.payments.length - 1),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                showPaymentSheet(context, day: day),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add something you missed'),
+                          ),
+                        ),
+                      ],
                     ),
+            ),
+            if (unsplit)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style:
+                        FilledButton.styleFrom(backgroundColor: dayColor(day)),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => SplitScreen(day: day)),
+                    ),
+                    child: const Text('Split this day'),
                   ),
                 ),
-            ],
-          );
-        },
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -220,7 +219,8 @@ class _Header extends ConsumerWidget {
                   if (count > 0) '$count payment${count == 1 ? '' : 's'}',
                   if (place != null) place,
                 ].join(' · ').ifEmpty('Nothing saved'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -441,8 +441,8 @@ class _EmptyDay extends ConsumerWidget {
           body: 'Scan your next shop QR here instead of in GPay. '
               'Your day builds itself.',
           action: FilledButton(
-            onPressed: () => ref.read(shellTabProvider.notifier).state =
-                ShellTab.pay,
+            onPressed: () =>
+                ref.read(shellTabProvider.notifier).state = ShellTab.pay,
             child: const Text('Scan and pay'),
           ),
         )

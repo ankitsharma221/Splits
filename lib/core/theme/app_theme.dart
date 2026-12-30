@@ -10,6 +10,25 @@ abstract final class AppColors {
   static const danger = Color(0xFFC62828);
 }
 
+/// Phone's own bars over light screens: see-through at the top, so the page's
+/// colour reaches the edge.
+const darkBarIcons = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: AppColors.paper,
+  systemNavigationBarIconBrightness: Brightness.dark,
+);
+
+/// The same, over the camera screens.
+const lightBarIcons = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
+  systemNavigationBarColor: AppColors.ink,
+  systemNavigationBarIconBrightness: Brightness.light,
+);
+
 /// Every weekday has its own colour, so a month later "the orange day" is one
 /// more thing to remember it by. All are light enough for ink text.
 Color dayColor(DateTime day) => const [
@@ -65,7 +84,7 @@ ThemeData buildTheme(Color accent) {
       elevation: 0,
       centerTitle: false,
       titleTextStyle: display(24),
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      systemOverlayStyle: darkBarIcons,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
