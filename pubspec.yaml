@@ -1,7 +1,7 @@
 name: split_snap
 description: Remember your day through what you paid for, then split it with friends.
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.1.0+4
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:split_snap/core/database/app_database.dart';
 import 'package:split_snap/models/day_story.dart';
+import 'package:split_snap/models/month_story.dart';
 import 'package:split_snap/models/payment.dart';
+import 'package:split_snap/models/split_member.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'dart:io';
 
@@ -44,6 +46,55 @@ void main() {
       ]);
       expect(story.mainPlace, 'Sarojini Nagar');
       expect(DayStory.from(DateTime(2026, 11, 28), [at(9, 1)]).mainPlace, isNull);
+    });
+  });
+
+  group('MonthStory', () {
+    Payment paid(int month, int day, double amount,
+            {PaymentTag? tag,
+            int? split,
+            PaymentStatus status = PaymentStatus.paid}) =>
+        Payment(
+          amount: amount, tag: tag, splitId: split, status: status,
+          paidAt: DateTime(2026, month, day, 12),
+        );
+    MonthStory november(List<Payment> payments,
+            [List<SplitMember> members = const []]) =>
+        MonthStory.from(DateTime(2026, 11, 15), payments, members);
+
+    test('adds up one month, most expensive first', () {
+      final story = november([
+        paid(10, 31, 999),
+        paid(11, 1, 50, tag: PaymentTag.chai),
+        paid(11, 1, 100, tag: PaymentTag.food),
+        paid(11, 30, 120, tag: PaymentTag.food),
+        paid(11, 30, 20),
+        paid(11, 30, 999, status: PaymentStatus.started),
+        paid(12, 1, 999),
+      ]);
+      expect(story.total, 290);
+      expect(story.byTag,
+          [(PaymentTag.food, 220.0), (PaymentTag.chai, 50.0), (null, 20.0)]);
+      expect(story.byDay,
+          [(DateTime(2026, 11), 150.0), (DateTime(2026, 11, 30), 140.0)]);
+    });
+
+    test("takes off friends' part of this month's splits only", () {
+      SplitMember owes(int split, double amount, {bool settled = false}) =>
+          SplitMember(
+              splitId: split, name: 'Aman', amountOwed: amount,
+              isSettled: settled);
+      final payments = [
+        paid(10, 5, 100, split: 1),
+        paid(11, 5, 300, split: 2),
+        paid(11, 6, 60),
+      ];
+      final story = november(payments,
+          [owes(1, 50), owes(2, 100), owes(2, 100, settled: true)]);
+      expect(story.friendsPart, 200);
+      expect(story.myPart, 160);
+      // Never below zero, even if a payment shrank after it was split.
+      expect(november(payments, [owes(2, 900)]).myPart, 0);
     });
   });
 

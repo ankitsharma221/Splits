@@ -15,6 +15,10 @@ String weekday(DateTime d) => DateFormat('EEEE').format(d);
 String shortDate(DateTime d, {required DateTime now}) =>
     DateFormat(d.year == now.year ? 'd MMM' : 'd MMM y').format(d);
 
+/// "November", with the year only when it isn't this year.
+String monthName(DateTime d, {required DateTime now}) =>
+    DateFormat(d.year == now.year ? 'MMMM' : 'MMMM y').format(d);
+
 /// "Today", "Yesterday", or the weekday.
 String dayName(DateTime day, {required DateTime now}) {
   final days = DateTime(now.year, now.month, now.day)

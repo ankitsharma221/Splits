@@ -13,8 +13,9 @@ class PrivacyScreen extends StatelessWidget {
     ),
     (
       'We never touch your money',
-      'Your own UPI app makes every payment. SplitSnap never sees your PIN, '
-          'your balance or your bank login.',
+      "Your own UPI app makes every payment. SplitSnap only hands it the shop's "
+          'QR and the amount. It never sees your PIN, your balance or your '
+          'bank login.',
     ),
     (
       'Location, only while paying',

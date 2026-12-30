@@ -20,25 +20,26 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 final onePixel = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
-/// A registered business's QR, the only kind UPI apps let us pay directly.
-const businessQr = 'upi://pay?pa=ramesh@paytm&pn=Ramesh%20Kumar&mc=5814';
-
 class FakeUpi implements UpiLauncher {
-  UpiOutcome outcome = UpiOutcome.success;
+  /// Whether the apps accept a picture of a QR.
+  bool takesQr = true;
   bool missing = false;
+
+  /// "gpay" when just opened, "gpay qr" when sent a picture.
   final opened = <String>[];
+  Uint8List? picture;
 
   @override
-  Future<List<UpiApp>> installedApps() async => const [
-        UpiApp(package: 'gpay', name: 'GPay'),
-        UpiApp(package: 'phonepe', name: 'PhonePe'),
+  Future<List<UpiApp>> installedApps() async => [
+        UpiApp(package: 'gpay', name: 'GPay', takesQr: takesQr),
+        UpiApp(package: 'phonepe', name: 'PhonePe', takesQr: takesQr),
       ];
 
   @override
-  Future<UpiOutcome> pay(String uri, String package) async {
+  Future<void> sendQr(Uint8List picture, String package) async {
     if (missing) throw PlatformException(code: 'no_app');
-    opened.add('$package $uri');
-    return outcome;
+    this.picture = picture;
+    opened.add('$package qr');
   }
 
   @override
@@ -164,7 +165,6 @@ class Harness {
   Future<void> scan() async {
     if (find.text('fake scan').evaluate().isEmpty) {
       await tap(find.bySemanticsLabel('Pay'));
-      await tapText('Big shop? Scan here');
     }
     await tapText('fake scan');
   }
@@ -176,7 +176,8 @@ class Harness {
     if (qr != null) nextQr = qr;
     await scan();
     await type(find.byType(TextField), amount);
-    await tapText('Open GPay to pay');
+    // Big amounts are paid inside the UPI app instead.
+    await tap(find.textContaining(RegExp('with GPay|Open GPay to pay')));
     await tapText('Yes, paid');
     if (tag != null) await tapText(tag);
     await tapText('fake shutter');

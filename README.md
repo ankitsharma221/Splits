@@ -6,14 +6,13 @@ You pay ₹40 here and ₹120 there. A month later you can't remember which shop
 
 ## How it works
 
-1. **Pay.** Two ways, both in your own UPI app (GPay, PhonePe, Paytm or any other):
-   - *Every shop.* Tap **Open PhonePe**, scan and pay there as you always do, then come back and type the amount. One scan.
-   - *Registered shops.* Tap **Big shop? Scan here** and pay straight from SplitSnap's own scanner, which also keeps the shop's name and a photo of the counter. UPI apps block payments that another app starts to a personal QR, so those would need a second scan.
+1. **Pay.** Scan the shop's QR, type the amount, and your own UPI app (PhonePe, Paytm or any other) opens with that QR, ready to pay. If your app doesn't take a QR from SplitSnap, one tap opens it to scan there instead. Either way you scan once.
 2. **Snap.** Take a photo of what you bought, tap a tag like Food or Ride, or skip.
 3. **My day.** Every payment of the day in order, with photos, times and the place. Swipe between days, or search "Aman momos".
 4. **One line at night.** A quiet reminder asks for one line about the day. Type it or say it.
 5. **Split.** Untick what was only yours, choose how many people, and send one card with a UPI QR to the group.
 6. **Friends.** Who owes you, added up across every split.
+7. **Your month.** What the month cost, what it went on, and how much of it was your own part.
 
 Nothing pops up while you pay, and the app never sends anything by itself.
 

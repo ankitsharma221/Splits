@@ -16,7 +16,7 @@ These are saved only on your phone:
 
 ## What we never see
 
-Your own UPI app makes every payment. SplitSnap never sees your UPI PIN, bank login, card details or balance.
+Your own UPI app makes every payment. When you tap Pay, SplitSnap hands it a picture of the shop's QR with the amount you typed. SplitSnap never sees your UPI PIN, bank login, card details or balance.
 
 ## Permissions
 

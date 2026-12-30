@@ -43,7 +43,8 @@ Google needs a public link to `docs/PRIVACY.md`. If this repository is public, i
 
   > Paid at 12 shops and can't remember what for? SplitSnap keeps every small UPI payment with a photo, time and place, so your day reads like a story.
   >
-  > • Pay in your own UPI app, opened from SplitSnap
+  > • Scan any UPI QR and pay in your own UPI app
+  > • See what each month cost, and what it went on
   > • Snap what you bought, or just skip
   > • Look back at any day, or search it a month later
   > • Split a whole day with friends in one go

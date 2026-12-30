@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/database/app_database.dart';
 import '../models/day_note.dart';
 import '../models/day_story.dart';
+import '../models/month_story.dart';
 import '../models/payment.dart';
 import 'payments_provider.dart';
 import 'splits_provider.dart';
@@ -28,6 +29,14 @@ class DayNotesNotifier extends AsyncNotifier<Map<DateTime, DayNote>> {
 
 final dayNoteProvider = Provider.family<DayNote, DateTime>((ref, day) =>
     ref.watch(dayNotesProvider).valueOrNull?[day] ?? DayNote(day: day));
+
+/// One month's money. The key must come from [monthOf].
+final monthStoryProvider = Provider.family<MonthStory, DateTime>(
+    (ref, month) => MonthStory.from(
+          month,
+          ref.watch(paymentsProvider).valueOrNull ?? const [],
+          ref.watch(membersProvider).valueOrNull ?? const [],
+        ));
 
 /// People to offer when asking "who were you with?", likeliest first: those
 /// from earlier days at the same place, then whoever comes up most often.

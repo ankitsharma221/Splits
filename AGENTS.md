@@ -19,7 +19,7 @@ Needs Flutter 3.32.8 or newer.
 - `sms`: adds `READ_SMS` for the optional SMS backup (`android/app/src/sms/AndroidManifest.xml`). Not for the Play Store. `SmsInbox.isSupported()` hides the setting in builds without it.
 
 ## Product rules
-- Paying takes one scan, inside the user's own UPI app. SplitSnap's scanner is only for registered shops; never make it the default way to pay.
+- Paying never takes two scans. Scan in SplitSnap if the UPI app takes the QR from us (`UpiApp.takesQr`), or else only inside the UPI app.
 - Nothing pops up when a payment happens. The only notification is the night reminder, and it never shows amounts or names.
 - The app never sends anything by itself. The user presses send in WhatsApp or the share sheet.
 - Names are optional when splitting. A headcount is enough.
@@ -30,8 +30,9 @@ Needs Flutter 3.32.8 or newer.
 - **Web guards**: Wrap all notification, SMS and permission calls in `if (!kIsWeb)` checks to prevent web runtime crashes.
 - **Partial updates**: Location arrives after a payment is saved. Always use `AppDatabase.instance.updatePaymentFields()`, never a whole-row write, so it can't overwrite what the user typed.
 - **Payments are saved before the UPI app opens**, as `started`. Android may close the app during the payment; `unconfirmedProvider` then asks the user what happened.
-- **UPI apps refuse `upi://pay` links to personal UPI IDs** ("UPI risk policy", seen on Paytm and PhonePe). Only `UpiQr.isBusiness` QRs may use `UpiLauncher.pay`; everything else goes through `UpiLauncher.open`, where the user scans inside the UPI app. Never add or change parameters to make a QR look like a business.
-- **Unknown amounts**: a payment started with "Open <UPI app>" is saved with amount 0 until the user is back. Check `Payment.amountUnknown` before showing the amount of a `started` payment.
+- **Never pay with a `upi://pay` link.** Paytm and PhonePe refuse links to personal UPI IDs ("UPI risk policy"). `UpiLauncher.sendQr` shares a picture of the QR instead, as if from the gallery, and `UpiLauncher.open` just opens the app. Pictures reportedly work only up to ₹2,000 (`UpiQr.pictureLimit`). Never add or change parameters to make a QR look like a business.
+- **QR pictures get a new file name every time.** A UPI app may remember a picture by its address and show the previous shop.
+- **Unknown amounts**: a payment made by just opening the UPI app is saved with amount 0 until the user is back. Check `Payment.amountUnknown` before showing the amount of a `started` payment.
 - **Signed QRs** (`sign=` in the link) must reach the UPI app unchanged. Changing even the amount makes it reject them. See `UpiQr.payUri`.
 - **Photos**: the database stores file names, never full paths. Read and write them through `PhotoStore`.
 - **Backups** copy every table. After a schema change, raise the database version and check `exportAll`/`importAll`.

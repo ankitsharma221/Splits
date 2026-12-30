@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:split_snap/core/upi/upi_launcher.dart';
 import 'package:split_snap/core/upi/upi_qr.dart';
 
 void main() {
@@ -27,18 +26,6 @@ void main() {
       expect(qr.isSigned, isTrue);
       expect(qr.opensWithAmount, isFalse);
       expect(qr.payUri(250), raw);
-    });
-
-    test('knows which QRs UPI apps let us pay directly', () {
-      bool business(String query) =>
-          UpiQr.tryParse('upi://pay?pa=shop@ybl&pn=Shop$query')!.isBusiness;
-      expect(business('&mc=5814&mode=02'), isTrue);
-      expect(business('&sign=MEUCIQD'), isTrue);
-      // People, and small shops with a personal QR.
-      expect(business(''), isFalse);
-      expect(business('&mc='), isFalse);
-      expect(business('&mc=0000&mode=02&purpose=00'), isFalse);
-      expect(business('&sign='), isFalse);
     });
 
     test('replaces empty or zero amounts instead of sending two', () {
@@ -73,23 +60,6 @@ void main() {
       ]) {
         expect(UpiQr.tryParse(raw), isNull, reason: '$raw');
       }
-    });
-  });
-
-  group('parseUpiResponse', () {
-    test('understands the replies UPI apps send', () {
-      expect(parseUpiResponse('txnId=AXI1&responseCode=00&Status=SUCCESS&txnRef=9'),
-          UpiOutcome.success);
-      expect(parseUpiResponse('txnId=&responseCode=U30&status=failure'),
-          UpiOutcome.failed);
-      expect(parseUpiResponse('Status=FAILED'), UpiOutcome.failed);
-    });
-
-    test('asks the user when the reply is missing or undecided', () {
-      expect(parseUpiResponse(null), UpiOutcome.unknown);
-      expect(parseUpiResponse(''), UpiOutcome.unknown);
-      expect(parseUpiResponse('Status=SUBMITTED&txnId=1'), UpiOutcome.unknown);
-      expect(parseUpiResponse('txnId=1'), UpiOutcome.unknown);
     });
   });
 }

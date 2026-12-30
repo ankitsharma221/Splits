@@ -8,6 +8,7 @@ import '../../models/payment.dart';
 import '../../providers/days_provider.dart';
 import '../../providers/payments_provider.dart';
 import '../../widgets/common.dart';
+import '../month/month_screen.dart';
 import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
 import '../shell/app_shell.dart';
@@ -191,6 +192,14 @@ class _Header extends ConsumerWidget {
                         label: Text(shortDate(story.day, now: today)),
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Your month',
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => MonthScreen(day: story.day))),
+                    icon: const Icon(Icons.bar_chart, color: AppColors.ink),
                   ),
                   IconButton(
                     tooltip: 'Search your days',

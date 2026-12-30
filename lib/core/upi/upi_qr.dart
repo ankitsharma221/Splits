@@ -58,7 +58,7 @@ class UpiQr {
 
   /// UPI apps reportedly pay a personal or unregistered shop's QR picture only
   /// up to this amount. Above it, the QR has to be scanned live.
-  static const pictureLimit = 2000;
+  static const pictureLimit = 2000.0;
 
   /// What the QR we send to the UPI app says: this shop, [typedAmount].
   String payUri(double typedAmount) {
