@@ -438,7 +438,7 @@ class _EmptyDay extends ConsumerWidget {
       ? EmptyNote(
           emoji: '🌱',
           title: 'Nothing yet today',
-          body: 'Next time, open your UPI app from here. '
+          body: 'Pay from here next time. '
               'Your day builds itself.',
           action: FilledButton(
             onPressed: () =>

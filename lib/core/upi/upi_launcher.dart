@@ -6,39 +6,26 @@ class UpiApp {
   final String package;
   final String name;
   final Uint8List? icon;
-  const UpiApp({required this.package, required this.name, this.icon});
+
+  /// Whether it accepts a picture of a QR from another app.
+  final bool takesQr;
+  const UpiApp({
+    required this.package,
+    required this.name,
+    this.icon,
+    this.takesQr = false,
+  });
 }
 
-/// What the UPI app told us after the user came back.
-enum UpiOutcome {
-  success,
-  failed,
-
-  /// Many apps return nothing for shop QRs, so this is common: ask the user.
-  unknown,
-}
-
-/// Reads the `key=value&…` reply defined by NPCI's UPI linking spec.
-UpiOutcome parseUpiResponse(String? response) {
-  if (response == null) return UpiOutcome.unknown;
-  for (final part in response.split('&')) {
-    final eq = part.indexOf('=');
-    if (eq <= 0 || part.substring(0, eq).toLowerCase() != 'status') continue;
-    final status = part.substring(eq + 1).trim().toUpperCase();
-    if (status == 'SUCCESS') return UpiOutcome.success;
-    if (status.startsWith('FAIL')) return UpiOutcome.failed;
-  }
-  return UpiOutcome.unknown;
-}
-
+/// Opens the user's UPI app. Both ways complete when the user comes back, and
+/// neither can tell whether the money moved, so ask the user.
 abstract class UpiLauncher {
   Future<List<UpiApp>> installedApps();
 
-  /// Opens [package] on [uri] and completes when the user comes back.
-  Future<UpiOutcome> pay(String uri, String package);
+  /// Shares a [picture] of a shop's QR with [package], as if from the gallery.
+  Future<void> sendQr(Uint8List picture, String package);
 
-  /// Opens [package] the way its own icon does, so the user can scan inside
-  /// it, and completes when the user comes back.
+  /// Opens [package] the way its own icon does, for the user to scan there.
   Future<void> open(String package);
 }
 
@@ -57,6 +44,7 @@ class AndroidUpiLauncher implements UpiLauncher {
             package: a['package'] as String,
             name: a['name'] as String,
             icon: a['icon'] as Uint8List?,
+            takesQr: a['takesQr'] as bool,
           ),
       ];
     } on PlatformException {
@@ -67,11 +55,8 @@ class AndroidUpiLauncher implements UpiLauncher {
   }
 
   @override
-  Future<UpiOutcome> pay(String uri, String package) async {
-    final response = await _channel
-        .invokeMethod<String>('pay', {'uri': uri, 'package': package});
-    return parseUpiResponse(response);
-  }
+  Future<void> sendQr(Uint8List picture, String package) => _channel
+      .invokeMethod<void>('sendQr', {'picture': picture, 'package': package});
 
   @override
   Future<void> open(String package) =>

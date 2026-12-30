@@ -9,14 +9,15 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Telephony
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 /** Hosts Flutter, opens the user's own UPI app, and reads bank SMS if allowed. */
 class MainActivity : FlutterActivity() {
-    private var pendingPayment: MethodChannel.Result? = null
     private var pendingReturn: MethodChannel.Result? = null
     private var leftForUpiApp = false
 
@@ -26,12 +27,16 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "apps" -> result.success(installedUpiApps())
-                    "pay" -> pay(
-                        call.argument<String>("uri")!!,
-                        call.argument<String>("package")!!,
+                    "sendQr" -> leaveFor(
+                        shareQr(call.argument<ByteArray>("picture")!!)
+                            .setPackage(call.argument<String>("package")!!),
                         result,
                     )
-                    "open" -> open(call.argument<String>("package")!!, result)
+                    "open" -> leaveFor(
+                        packageManager.getLaunchIntentForPackage(
+                            call.argument<String>("package")!!),
+                        result,
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -87,35 +92,38 @@ class MainActivity : FlutterActivity() {
                     "package" to it.activityInfo.packageName,
                     "name" to it.loadLabel(packageManager).toString(),
                     "icon" to it.loadIcon(packageManager).toPng(),
+                    "takesQr" to takesQr(it.activityInfo.packageName),
                 )
             }
     }
 
-    private fun pay(uri: String, packageName: String, result: MethodChannel.Result) {
-        pendingPayment?.success(null)
-        pendingPayment = result
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(packageName)
-        try {
-            startActivityForResult(intent, UPI_REQUEST)
-        } catch (e: ActivityNotFoundException) {
-            couldNotOpen(result)
-        } catch (e: SecurityException) {
-            couldNotOpen(result)
-        }
+    @Suppress("DEPRECATION")
+    private fun takesQr(app: String): Boolean =
+        app !in CHAT_APPS && packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_SEND).setType("image/png").setPackage(app), 0,
+        ).isNotEmpty()
+
+    private fun shareQr(picture: ByteArray): Intent {
+        val folder = File(cacheDir, "qr")
+        folder.deleteRecursively()
+        folder.mkdirs()
+        // Never reuse a name: a UPI app that remembers pictures by address
+        // would show the previous shop.
+        val file = File(folder, "${System.currentTimeMillis()}.png")
+        file.writeBytes(picture)
+        return Intent(Intent.ACTION_SEND)
+            .setType("image/png")
+            .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this, "$packageName.qr", file))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    /** Opens the app like its own icon does, and answers once the user is back. */
-    private fun open(packageName: String, result: MethodChannel.Result) {
-        val intent = packageManager.getLaunchIntentForPackage(packageName)
-        if (intent == null) {
-            couldNotOpen(result)
-            return
-        }
+    /** Opens a UPI app, and answers once the user is back. */
+    private fun leaveFor(intent: Intent?, result: MethodChannel.Result) {
         pendingReturn?.success(null)
         pendingReturn = result
         leftForUpiApp = false
         try {
-            startActivity(intent)
+            startActivity(intent ?: throw ActivityNotFoundException())
         } catch (e: ActivityNotFoundException) {
             couldNotOpen(result)
         } catch (e: SecurityException) {
@@ -137,19 +145,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun couldNotOpen(result: MethodChannel.Result) {
-        pendingPayment = null
         pendingReturn = null
         result.error("no_app", "This UPI app could not be opened", null)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != UPI_REQUEST) {
-            super.onActivityResult(requestCode, resultCode, data)
-            return
-        }
-        // Null when the app reports nothing; the user is then asked instead.
-        pendingPayment?.success(data?.getStringExtra("response"))
-        pendingPayment = null
     }
 
     private fun Drawable.toPng(): ByteArray {
@@ -163,7 +160,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
-        const val UPI_REQUEST = 7421
         const val ICON_SIZE = 128
+
+        /** They can pay by UPI, but send a shared picture to a chat instead. */
+        val CHAT_APPS = setOf("com.whatsapp", "com.whatsapp.w4b")
     }
 }

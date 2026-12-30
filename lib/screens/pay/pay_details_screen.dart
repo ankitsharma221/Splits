@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/services/context_capture_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/upi/qr_picture.dart';
 import '../../core/upi/upi_launcher.dart';
 import '../../core/upi/upi_qr.dart';
 import '../../models/payment.dart';
@@ -14,7 +15,7 @@ import '../../widgets/common.dart';
 import '../snap/snap_screen.dart';
 import 'amount_field.dart';
 
-enum _Answer { paid, notPaid, blocked }
+enum _Answer { paid, notPaid, didNotOpen }
 
 /// Amount and UPI app for the shop that was just scanned.
 class PayDetailsScreen extends ConsumerStatefulWidget {
@@ -54,75 +55,38 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
       .read(paymentsProvider.notifier)
       .startScanned(widget.qr, _value, shopPhoto: widget.frame, here: _here);
 
-  Future<void> _pay(UpiApp app, {required bool direct}) async {
+  /// Sends the QR to [app] if [sendQr], or else opens it to scan there.
+  Future<void> _pay(UpiApp app, {required bool sendQr}) async {
     setState(() => _busy = true);
     try {
       final payment = await _start();
       await ref.read(settingsProvider.notifier).setLastUpiApp(app.package);
-      final bool? paid;
+      final launcher = ref.read(upiLauncherProvider);
+      _Answer? answer;
       try {
-        paid = direct ? await _payByLink(app) : await _payInside(app);
+        if (sendQr) {
+          await launcher.sendQr(
+              await qrPicture(widget.qr.payUri(_value)), app.package);
+          answer = await _askIfPaid(app, sentQr: true);
+          if (answer == _Answer.didNotOpen) {
+            await ref.read(settingsProvider.notifier).setSendQr(false);
+          }
+        }
+        if (!sendQr || answer == _Answer.didNotOpen) {
+          await launcher.open(app.package);
+          answer = await _askIfPaid(app, sentQr: false);
+        }
       } on PlatformException {
-        await ref.read(paymentsProvider.notifier).remove(payment);
+        answer = _Answer.notPaid;
         if (mounted) toast(context, "Couldn't open ${app.name}. Try another app.");
-        return;
       }
-      if (paid == null) return;
-      if (paid) {
-        await _finish(payment);
-      } else {
+      if (answer == _Answer.paid) await _finish(payment);
+      if (answer == _Answer.notPaid) {
         await ref.read(paymentsProvider.notifier).remove(payment);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  /// Hands the amount and shop to [app]. Null if this page is gone.
-  Future<bool?> _payByLink(UpiApp app) async {
-    final outcome = await ref
-        .read(upiLauncherProvider)
-        .pay(widget.qr.payUri(_value), app.package);
-    if (outcome == UpiOutcome.success) return true;
-    if (!mounted) return null;
-    final failed = outcome == UpiOutcome.failed;
-    final answer = await _ask(
-      title: failed
-          ? "${app.name} says it didn't go through"
-          : 'Did ${money(_value)} go through?',
-      body: failed
-          ? 'Some shops can only be paid by scanning inside ${app.name}.'
-          : "${app.name} didn't tell us, so just checking.",
-      answers: [
-        if (failed) ...[
-          ('Scan it in ${app.name}', _Answer.blocked),
-          ('I paid another way', _Answer.paid),
-          ('Go back', _Answer.notPaid),
-        ] else ...[
-          ('Yes, paid', _Answer.paid),
-          ('Blocked? Scan it in ${app.name}', _Answer.blocked),
-          ("No, it didn't", _Answer.notPaid),
-        ],
-      ],
-    );
-    if (answer != _Answer.blocked) return answer == _Answer.paid;
-    await ref.read(settingsProvider.notifier).setDirectPay(false);
-    return _payInside(app);
-  }
-
-  /// Opens [app] for the user to scan and pay there. Null if this page is gone.
-  Future<bool?> _payInside(UpiApp app) async {
-    await ref.read(upiLauncherProvider).open(app.package);
-    if (!mounted) return null;
-    return await _ask(
-          title: 'Did ${money(_value)} go through?',
-          body: "SplitSnap can't see inside ${app.name}, so just checking.",
-          answers: const [
-            ('Yes, paid', _Answer.paid),
-            ("No, it didn't", _Answer.notPaid),
-          ],
-        ) ==
-        _Answer.paid;
   }
 
   Future<void> _saveOnly() async {
@@ -141,47 +105,47 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
     );
   }
 
-  Future<_Answer> _ask({
-    required String title,
-    required String body,
-    required List<(String, _Answer)> answers,
-  }) async =>
-      await showModalBottomSheet<_Answer>(
-        context: context,
-        isDismissible: false,
-        enableDrag: false,
-        showDragHandle: false,
-        isScrollControlled: true,
-        builder: (context) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: display(26)),
-                const SizedBox(height: 8),
-                Text(body,
-                    style:
-                        const TextStyle(color: AppColors.muted, fontSize: 16)),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, answers.first.$2),
-                  child: Text(answers.first.$1),
+  /// Null if this page is gone, so nobody can answer.
+  Future<_Answer?> _askIfPaid(UpiApp app, {required bool sentQr}) async {
+    if (!mounted) return null;
+    return showModalBottomSheet<_Answer>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      showDragHandle: false,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Did ${money(_value)} go through?', style: display(26)),
+              const SizedBox(height: 8),
+              Text("SplitSnap can't see inside ${app.name}, so just checking.",
+                  style: const TextStyle(color: AppColors.muted, fontSize: 16)),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, _Answer.paid),
+                child: const Text('Yes, paid'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.pop(context, _Answer.notPaid),
+                child: const Text("No, it didn't"),
+              ),
+              if (sentQr)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, _Answer.didNotOpen),
+                  child: Text("${app.name} didn't open the QR"),
                 ),
-                for (final (label, answer) in answers.skip(1)) ...[
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, answer),
-                    child: Text(label),
-                  ),
-                ],
-              ],
-            ),
+            ],
           ),
         ),
-      ) ??
-      _Answer.notPaid;
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -190,15 +154,17 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
     final app = apps == null || apps.isEmpty
         ? null
         : apps.firstWhere((a) => a.package == preferred,
-            orElse: () => apps.first);
+            orElse: () =>
+                apps.where((a) => a.takesQr).firstOrNull ?? apps.first);
     final past = [
       for (final p in ref.watch(paymentsProvider).valueOrNull ?? const <Payment>[])
         if (p.payeeVpa == widget.qr.payeeVpa && p.status == PaymentStatus.paid) p,
     ];
     final nickname = past.lastOrNull?.nickname;
     final locked = widget.qr.amount != null;
-    final direct =
-        widget.qr.isBusiness && ref.watch(settingsProvider).directPay;
+    final canSendQr =
+        (app?.takesQr ?? false) && ref.watch(settingsProvider).sendQr;
+    final sendQr = canSendQr && _value <= UpiQr.pictureLimit;
     final ready = _value > 0 && !_busy;
 
     return Scaffold(
@@ -254,10 +220,13 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
                     onChanged: (_) => setState(() {}),
                   ),
                   if (locked) const _Hint('The shop set this amount.'),
-                  if (app != null && !direct)
-                    _Hint("This is a personal QR, so ${app.name} needs you to "
-                        'scan it there as well. Next time, open ${app.name} '
-                        'first and scan just once.')
+                  if (app != null && !sendQr)
+                    _Hint(canSendQr
+                        ? 'Over ${money(UpiQr.pictureLimit)}, UPI apps want a '
+                            "live scan. You'll scan this QR again in "
+                            '${app.name}.'
+                        : "You'll scan this QR again in ${app.name}, because "
+                            "it can't take it from here.")
                   else if (app != null && !widget.qr.opensWithAmount)
                     _Hint("This shop's QR is locked, so you'll type the amount "
                         'again in ${app.name}.'),
@@ -294,8 +263,8 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
                   if (app != null)
                     FilledButton(
                       onPressed:
-                          ready ? () => _pay(app, direct: direct) : null,
-                      child: Text(!direct
+                          ready ? () => _pay(app, sendQr: sendQr) : null,
+                      child: Text(!sendQr
                           ? 'Open ${app.name} to pay'
                           : _value > 0
                               ? 'Pay ${money(_value)} with ${app.name}'

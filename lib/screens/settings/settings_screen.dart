@@ -153,12 +153,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const _Section('Paying'),
               _SwitchRow(
-                icon: Icons.bolt_outlined,
-                title: 'Pay straight from a scan',
-                body: 'For "Big shop? Scan here". Turns itself off if your '
-                    'UPI app blocks it.',
-                value: s.directPay,
-                onChanged: _settings.setDirectPay,
+                icon: Icons.qr_code_scanner,
+                title: 'Scan here to pay',
+                body: "Sends the shop's QR on to your UPI app, so you scan "
+                    "once. Turns itself off if the app doesn't open it.",
+                value: s.sendQr,
+                onChanged: _settings.setSendQr,
               ),
               const _Section('Remembering'),
               _SwitchRow(

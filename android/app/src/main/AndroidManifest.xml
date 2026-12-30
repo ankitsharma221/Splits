@@ -49,6 +49,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Hands the chosen UPI app a picture of the shop's QR -->
+        <provider
+            android:name=".QrProvider"
+            android:authorities="${applicationId}.qr"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
+
         <!-- Shows the night reminder, and re-books it after a restart -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

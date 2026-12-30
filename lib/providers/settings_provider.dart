@@ -19,9 +19,9 @@ class Settings {
   final String myVpa;
   final String? lastUpiApp;
 
-  /// Start payments to registered businesses from a scan. Turned off once a
-  /// UPI app blocks one, so the user isn't refused twice.
-  final bool directPay;
+  /// Scan in SplitSnap and send the QR on to the UPI app. Turned off once an
+  /// app doesn't open it, so the user never has to scan twice again.
+  final bool sendQr;
   final bool reminderOn;
   final TimeOfDay reminderTime;
   final bool smsBackup;
@@ -35,7 +35,7 @@ class Settings {
     required this.myName,
     required this.myVpa,
     required this.lastUpiApp,
-    required this.directPay,
+    required this.sendQr,
     required this.reminderOn,
     required this.reminderTime,
     required this.smsBackup,
@@ -56,7 +56,7 @@ class SettingsNotifier extends Notifier<Settings> {
       myName: p.getString('my_name') ?? '',
       myVpa: p.getString('my_vpa') ?? '',
       lastUpiApp: p.getString('last_upi_app'),
-      directPay: p.getBool('direct_pay') ?? true,
+      sendQr: p.getBool('send_qr') ?? true,
       reminderOn: p.getBool('reminder_on') ?? true,
       reminderTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
       smsBackup: p.getBool('sms_backup') ?? false,
@@ -76,7 +76,7 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setMyVpa(String v) => _save(_prefs.setString('my_vpa', v));
   Future<void> setLastUpiApp(String v) =>
       _save(_prefs.setString('last_upi_app', v));
-  Future<void> setDirectPay(bool v) => _save(_prefs.setBool('direct_pay', v));
+  Future<void> setSendQr(bool v) => _save(_prefs.setBool('send_qr', v));
   Future<void> setReminderOn(bool v) => _save(_prefs.setBool('reminder_on', v));
   Future<void> setReminderTime(TimeOfDay t) =>
       _save(_prefs.setInt('reminder_minutes', t.hour * 60 + t.minute));
