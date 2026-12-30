@@ -65,7 +65,7 @@ class _SnapScreenState extends ConsumerState<SnapScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  color: Color(0xFFC9C3D6), fontSize: 15),
+                                  color: AppColors.onInk, fontSize: 15),
                             ),
                           ],
                         ),

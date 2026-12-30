@@ -160,15 +160,21 @@ class Harness {
     await settle();
   }
 
+  /// Scans [nextQr] with SplitSnap's own scanner.
+  Future<void> scan() async {
+    if (find.text('fake scan').evaluate().isEmpty) {
+      await tap(find.bySemanticsLabel('Pay'));
+      await tapText('Big shop? Scan here');
+    }
+    await tapText('fake scan');
+  }
+
   /// Scans, pays and tags one payment, ending on My Day.
   Future<void> payFor(String amount,
       {String? tag, DateTime? at, String? qr}) async {
     if (at != null) now = at;
     if (qr != null) nextQr = qr;
-    if (find.text('fake scan').evaluate().isEmpty) {
-      await tap(find.bySemanticsLabel('Pay'));
-    }
-    await tapText('fake scan');
+    await scan();
     await type(find.byType(TextField), amount);
     await tapText('Open GPay to pay');
     await tapText('Yes, paid');

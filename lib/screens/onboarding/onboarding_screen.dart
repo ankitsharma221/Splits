@@ -62,7 +62,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const Text(
-                            'Next: camera to scan, location to remember where you '
+                            'Next: camera to snap, location to remember where you '
                             'were, and one quiet reminder at night. Everything '
                             'stays on this phone.',
                             style: TextStyle(fontSize: 15, height: 1.4),

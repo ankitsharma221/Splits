@@ -7,6 +7,9 @@ abstract final class AppColors {
   static const line = Color(0xFFE7E3EE);
   static const mist = Color(0xFFF5F3F9);
   static const paper = Colors.white;
+
+  /// Quiet text on [ink].
+  static const onInk = Color(0xFFC9C3D6);
   static const danger = Color(0xFFC62828);
 }
 

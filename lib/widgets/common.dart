@@ -290,7 +290,7 @@ class EmptyNote extends StatelessWidget {
               Text(body,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      color: onDark ? const Color(0xFFC9C3D6) : AppColors.muted,
+                      color: onDark ? AppColors.onInk : AppColors.muted,
                       fontSize: 16,
                       height: 1.45)),
               if (action != null) ...[const SizedBox(height: 24), action!],

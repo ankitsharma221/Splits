@@ -438,12 +438,12 @@ class _EmptyDay extends ConsumerWidget {
       ? EmptyNote(
           emoji: '🌱',
           title: 'Nothing yet today',
-          body: 'Scan your next shop QR here instead of in GPay. '
+          body: 'Next time, open your UPI app from here. '
               'Your day builds itself.',
           action: FilledButton(
             onPressed: () =>
                 ref.read(shellTabProvider.notifier).state = ShellTab.pay,
-            child: const Text('Scan and pay'),
+            child: const Text('Pay now'),
           ),
         )
       : EmptyNote(

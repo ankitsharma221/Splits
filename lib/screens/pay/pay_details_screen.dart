@@ -255,8 +255,9 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
                   ),
                   if (locked) const _Hint('The shop set this amount.'),
                   if (app != null && !direct)
-                    _Hint("You'll scan this QR once more in ${app.name}. UPI "
-                        "apps don't let other apps start a payment to it.")
+                    _Hint("This is a personal QR, so ${app.name} needs you to "
+                        'scan it there as well. Next time, open ${app.name} '
+                        'first and scan just once.')
                   else if (app != null && !widget.qr.opensWithAmount)
                     _Hint("This shop's QR is locked, so you'll type the amount "
                         'again in ${app.name}.'),

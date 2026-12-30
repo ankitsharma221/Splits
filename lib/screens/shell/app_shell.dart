@@ -188,7 +188,7 @@ class _NavBar extends StatelessWidget {
                     child: const SizedBox(
                       width: 76,
                       height: 56,
-                      child: Icon(Icons.qr_code_scanner,
+                      child: Icon(Icons.currency_rupee,
                           color: AppColors.ink, size: 28),
                     ),
                   ),

@@ -155,7 +155,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SwitchRow(
                 icon: Icons.bolt_outlined,
                 title: 'Pay straight from a scan',
-                body: 'Works for some bigger shops. Turns itself off if your '
+                body: 'For "Big shop? Scan here". Turns itself off if your '
                     'UPI app blocks it.',
                 value: s.directPay,
                 onChanged: _settings.setDirectPay,

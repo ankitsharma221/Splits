@@ -3,17 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/upi/upi_launcher.dart';
-import '../../core/upi/upi_qr.dart';
 import '../../providers/payments_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/common.dart';
 import '../day/payment_sheet.dart';
 import '../day/unconfirmed_card.dart';
 import 'amount_screen.dart';
-import 'pay_details_screen.dart';
-import 'qr_scanner.dart';
+import 'scan_screen.dart';
 
-/// The app opens here: point at a shop's QR and pay.
+/// The app opens here: one tap to the user's own UPI app, where they scan and
+/// pay as always. The amount and photo follow when they come back.
 class PayScreen extends ConsumerStatefulWidget {
   const PayScreen({super.key});
 
@@ -22,50 +21,11 @@ class PayScreen extends ConsumerStatefulWidget {
 }
 
 class _PayScreenState extends ConsumerState<PayScreen> {
-  /// While paying, the scanner is taken down so the snap camera can start.
   bool _paying = false;
-  String? _rejected;
 
-  /// The QR whose page was just closed, and since when. The phone is usually
-  /// still pointing at it, and opening it again would trap the user.
-  String? _closed;
-  final _sinceClosed = Stopwatch();
-
-  Future<void> _onScan(String text, Uint8List? frame) async {
+  Future<void> _payIn(UpiApp app) async {
     if (_paying) return;
-    if (text == _closed && _sinceClosed.elapsed < const Duration(seconds: 4)) {
-      return;
-    }
-    final qr = UpiQr.tryParse(text);
-    if (qr == null) {
-      // The camera sees the same QR many times a second; say it once.
-      if (_rejected != text) toast(context, "That's not a UPI payment QR.");
-      _rejected = text;
-      return;
-    }
-    HapticFeedback.mediumImpact();
-    setState(() {
-      _paying = true;
-      _rejected = null;
-    });
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-          builder: (_) => PayDetailsScreen(qr: qr, frame: frame)),
-    );
-    if (!mounted) return;
-    _closed = text;
-    _sinceClosed
-      ..reset()
-      ..start();
-    setState(() => _paying = false);
-  }
-
-  /// Opens the user's UPI app and asks for the amount afterwards. Works for
-  /// every shop, because the whole payment happens inside that app.
-  Future<void> _payInside(UpiApp app) async {
-    if (_paying) return;
-    setState(() => _paying = true); // The UPI app needs the camera.
+    _paying = true;
     try {
       final payments = ref.read(paymentsProvider.notifier);
       await ref.read(settingsProvider.notifier).setLastUpiApp(app.package);
@@ -74,7 +34,9 @@ class _PayScreenState extends ConsumerState<PayScreen> {
         await ref.read(upiLauncherProvider).open(app.package);
       } on PlatformException {
         await payments.remove(payment);
-        if (mounted) toast(context, "Couldn't open ${app.name}. Try another app.");
+        if (mounted) {
+          toast(context, "Couldn't open ${app.name}. Try another app.");
+        }
         return;
       }
       if (!mounted) return;
@@ -83,120 +45,174 @@ class _PayScreenState extends ConsumerState<PayScreen> {
         MaterialPageRoute<void>(builder: (_) => AmountScreen(payment: payment)),
       );
     } finally {
-      if (mounted) setState(() => _paying = false);
+      _paying = false;
     }
-  }
-
-  Future<void> _chooseApp(List<UpiApp> apps) async {
-    final app = await showSheet<UpiApp>(
-      context,
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Pay with', style: display(26)),
-            const SizedBox(height: 8),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final a in apps)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: a.icon == null
-                          ? const Icon(Icons.account_balance_wallet_outlined)
-                          : Image.memory(a.icon!, width: 32, height: 32),
-                      title: Text(a.name),
-                      onTap: () => Navigator.pop(context, a),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (app != null && mounted) await _payInside(app);
   }
 
   @override
   Widget build(BuildContext context) {
-    final apps = ref.watch(upiAppsProvider).valueOrNull ?? const [];
-    final usual = apps.length == 1
-        ? apps.first
-        : apps
-            .where((a) => a.package == ref.watch(settingsProvider).lastUpiApp)
-            .firstOrNull;
+    final apps = ref.watch(upiAppsProvider).valueOrNull;
+    final last = ref.watch(settingsProvider).lastUpiApp;
+    final usual = apps == null
+        ? null
+        : apps.length == 1
+            ? apps.first
+            : apps.where((a) => a.package == last).firstOrNull;
     return ColoredBox(
-      color: Colors.black,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (!_paying) ref.watch(qrScannerProvider)(_onScan),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      color: AppColors.ink,
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight - 34),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 60),
-                    child: Text('Scan to pay',
-                        style: display(32, color: Colors.white)),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Pay, then snap',
+                          style: display(32, color: Colors.white)),
+                      const SizedBox(height: 16),
+                      const UnconfirmedCards(),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  const UnconfirmedCards(),
-                  const Spacer(),
-                  if (apps.isNotEmpty) ...[
-                    Row(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Column(
+                      spacing: 12,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: () => usual == null
-                                ? _chooseApp(apps)
-                                : _payInside(usual),
-                            child: Text(
-                                'Skip scan, open ${usual?.name ?? 'UPI app'}',
-                                textAlign: TextAlign.center),
+                        if (apps != null && apps.isEmpty)
+                          const Text(
+                            'No UPI app found on this phone. Pay your usual '
+                            'way, then add it here.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: AppColors.onInk,
+                                fontSize: 17,
+                                height: 1.4),
+                          )
+                        else if (usual != null) ...[
+                          _AppTile(usual,
+                              big: true, onTap: () => _payIn(usual)),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final a in apps!)
+                                if (a != usual)
+                                  Pill(
+                                    label: a.name,
+                                    leading: a.icon == null
+                                        ? null
+                                        : Image.memory(a.icon!,
+                                            width: 24, height: 24),
+                                    selected: false,
+                                    onDark: true,
+                                    onTap: () => _payIn(a),
+                                  ),
+                            ],
                           ),
-                        ),
-                        if (usual != null && apps.length > 1) ...[
-                          const SizedBox(width: 8),
-                          IconButton.filled(
-                            tooltip: 'Use another UPI app',
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.white24,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(58, 58),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18)),
-                            ),
-                            onPressed: () => _chooseApp(apps),
-                            icon: const Icon(Icons.swap_horiz),
-                          ),
-                        ],
+                        ] else
+                          for (final a in apps ?? const <UpiApp>[])
+                            _AppTile(a, onTap: () => _payIn(a)),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  Center(
-                    child: Pill(
-                      label: 'Paid already? Add it',
-                      leading: const Icon(Icons.edit_outlined,
-                          size: 18, color: Colors.white),
-                      selected: false,
-                      onDark: true,
-                      onTap: () => showPaymentSheet(context),
-                    ),
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      Pill(
+                        label: 'Paid already? Add it',
+                        leading: const Icon(Icons.edit_outlined,
+                            size: 18, color: Colors.white),
+                        selected: false,
+                        onDark: true,
+                        onTap: () => showPaymentSheet(context),
+                      ),
+                      Pill(
+                        label: 'Big shop? Scan here',
+                        leading: const Icon(Icons.qr_code_scanner,
+                            size: 18, color: Colors.white),
+                        selected: false,
+                        onDark: true,
+                        onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => const ScanScreen())),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Opens one UPI app. [big] for the one the user always pays with.
+class _AppTile extends StatelessWidget {
+  final UpiApp app;
+  final bool big;
+  final VoidCallback onTap;
+  const _AppTile(this.app, {required this.onTap, this.big = false});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: Material(
+          color: Theme.of(context).colorScheme.secondary,
+          borderRadius: BorderRadius.circular(big ? 36 : 24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: big
+                  ? const EdgeInsets.fromLTRB(24, 32, 24, 30)
+                  : const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              child: big
+                  ? Column(
+                      children: [
+                        _icon(64),
+                        const SizedBox(height: 14),
+                        Text('Open ${app.name}',
+                            textAlign: TextAlign.center, style: display(30)),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Scan there once, then come back.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 16, height: 1.35),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        _icon(36),
+                        const SizedBox(width: 14),
+                        Expanded(
+                            child:
+                                Text('Open ${app.name}', style: display(20))),
+                        const Icon(Icons.arrow_forward, color: AppColors.ink),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _icon(double size) => app.icon == null
+      ? Icon(Icons.account_balance_wallet_outlined,
+          size: size, color: AppColors.ink)
+      : ClipRRect(
+          borderRadius: BorderRadius.circular(size / 4),
+          child: Image.memory(app.icon!, width: size, height: size));
 }
