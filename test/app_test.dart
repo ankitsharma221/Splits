@@ -132,6 +132,18 @@ void main() {
         'gpay upi://pay?pa=style@ybl&pn=Style%20Point&sign=abc');
   });
 
+  testWidgets("closing a shop doesn't open it straight away again", (t) async {
+    final app = harness(t);
+    await app.open();
+    await app.tapText('fake scan');
+    await app.tap(find.byType(CloseButton));
+    await app.tapText('fake scan');
+    expect(find.text('Scan to pay'), findsOneWidget);
+    app.nextQr = 'upi://pay?pa=other@ybl&pn=Other%20Shop';
+    await app.tapText('fake scan');
+    expect(find.text('Other Shop'), findsOneWidget);
+  });
+
   testWidgets('other QRs are turned away', (t) async {
     final app = harness(t)..nextQr = 'https://example.com';
     await app.open();

@@ -263,12 +263,14 @@ class EmptyNote extends StatelessWidget {
   final String title;
   final String body;
   final Widget? action;
+  final bool onDark;
   const EmptyNote({
     super.key,
     required this.emoji,
     required this.title,
     required this.body,
     this.action,
+    this.onDark = false,
   });
 
   @override
@@ -280,12 +282,17 @@ class EmptyNote extends StatelessWidget {
             children: [
               Text(emoji, style: const TextStyle(fontSize: 56)),
               const SizedBox(height: 16),
-              Text(title, style: display(24), textAlign: TextAlign.center),
+              Text(title,
+                  style:
+                      display(24, color: onDark ? Colors.white : AppColors.ink),
+                  textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(body,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.muted, fontSize: 16, height: 1.45)),
+                  style: TextStyle(
+                      color: onDark ? const Color(0xFFC9C3D6) : AppColors.muted,
+                      fontSize: 16,
+                      height: 1.45)),
               if (action != null) ...[const SizedBox(height: 24), action!],
             ],
           ),

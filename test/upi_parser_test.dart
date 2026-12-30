@@ -34,6 +34,14 @@ void main() {
       );
     });
 
+    test('HDFC, when the message never says UPI', () {
+      final p = UpiParser.parse(
+          'Sent Rs.60.00 From HDFC Bank A/C *1234 To SHARMA TEA STALL '
+          'On 30/12/26 Ref 636512345679 Not You? Call 18002586161',
+          'VM-HDFCBK')!;
+      expect((p.amount, p.merchant), (60, 'Sharma Tea Stall'));
+    });
+
     test('HDFC, over several lines with a helpline number', () {
       expectPayment(
         'Sent Rs.450.00\nFrom HDFC Bank A/C *1234\nTo RAMESH KUMAR\nOn 05/11/26\nRef 530912345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808',

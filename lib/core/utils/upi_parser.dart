@@ -71,6 +71,10 @@ class UpiParser {
     'AIRTEL': 'Airtel Payments Bank',
   };
 
+  /// Says "UPI", or has the 12-digit reference every UPI payment gets.
+  static final _isUpi = RegExp(r'upi|\bsent\b.*\bref\b\D{0,6}\d{12}\b',
+      caseSensitive: false, dotAll: true);
+
   static DetectedPayment? parse(
     String body,
     String sender, {
@@ -79,7 +83,7 @@ class UpiParser {
     // Banks send from names like "VM-HDFCBK-S". A phone number is a person,
     // and scammers do fake these messages.
     if (RegExp(r'^\+?[\d\s\-]{8,}$').hasMatch(sender)) return null;
-    if (!body.toLowerCase().contains('upi')) return null;
+    if (!_isUpi.hasMatch(body)) return null;
     if (_notAPayment.hasMatch(body)) return null;
 
     // Payment SMS can mention both ("debited… SWIGGY credited"), so whichever

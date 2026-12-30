@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../core/theme/app_theme.dart';
 import '../../widgets/common.dart';
 
 /// Called with the QR's text and the camera frame it was found in.
@@ -50,6 +51,14 @@ class _QrScannerState extends State<QrScanner> {
                 }
               }
             },
+            overlayBuilder: (context, _) => IgnorePointer(
+              child: Center(
+                child: CustomPaint(
+                    size: const Size.square(250),
+                    painter:
+                        _Corners(Theme.of(context).colorScheme.secondary)),
+              ),
+            ),
             errorBuilder: (context, error) => _CameraProblem(
               denied: error.errorCode ==
                   MobileScannerErrorCode.permissionDenied,
@@ -89,8 +98,9 @@ class _CameraProblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: Colors.white,
+        color: AppColors.ink,
         child: EmptyNote(
+          onDark: true,
           emoji: '📷',
           title: denied ? 'Camera is off' : "Camera didn't start",
           body: denied
@@ -102,4 +112,41 @@ class _CameraProblem extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Four rounded corners marking where to hold the QR.
+class _Corners extends CustomPainter {
+  final Color color;
+  const _Corners(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const arm = 44.0, r = 26.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
+    final corner = Path()
+      ..moveTo(0, arm)
+      ..lineTo(0, r)
+      ..arcToPoint(const Offset(r, 0), radius: const Radius.circular(r))
+      ..lineTo(arm, 0);
+    for (final (sx, sy) in const [
+      (1.0, 1.0),
+      (-1.0, 1.0),
+      (1.0, -1.0),
+      (-1.0, -1.0)
+    ]) {
+      canvas
+        ..save()
+        ..translate(sx < 0 ? size.width : 0, sy < 0 ? size.height : 0)
+        ..scale(sx, sy)
+        ..drawPath(corner, paint)
+        ..restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Corners old) => old.color != color;
 }

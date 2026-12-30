@@ -22,8 +22,16 @@ class _PayScreenState extends ConsumerState<PayScreen> {
   bool _paying = false;
   String? _rejected;
 
+  /// The QR whose page was just closed, and since when. The phone is usually
+  /// still pointing at it, and opening it again would trap the user.
+  String? _closed;
+  final _sinceClosed = Stopwatch();
+
   Future<void> _onScan(String text, Uint8List? frame) async {
     if (_paying) return;
+    if (text == _closed && _sinceClosed.elapsed < const Duration(seconds: 4)) {
+      return;
+    }
     final qr = UpiQr.tryParse(text);
     if (qr == null) {
       // The camera sees the same QR many times a second; say it once.
@@ -41,24 +49,22 @@ class _PayScreenState extends ConsumerState<PayScreen> {
       MaterialPageRoute<void>(
           builder: (_) => PayDetailsScreen(qr: qr, frame: frame)),
     );
-    if (mounted) setState(() => _paying = false);
+    if (!mounted) return;
+    _closed = text;
+    _sinceClosed
+      ..reset()
+      ..start();
+    setState(() => _paying = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.secondary;
     return ColoredBox(
       color: Colors.black,
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (!_paying) ref.watch(qrScannerProvider)(_onScan),
-          IgnorePointer(
-            child: Center(
-              child: CustomPaint(
-                  size: const Size.square(250), painter: _Corners(accent)),
-            ),
-          ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -91,41 +97,4 @@ class _PayScreenState extends ConsumerState<PayScreen> {
       ),
     );
   }
-}
-
-/// Four rounded corners marking where to hold the QR.
-class _Corners extends CustomPainter {
-  final Color color;
-  const _Corners(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const arm = 44.0, r = 26.0;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round;
-    final corner = Path()
-      ..moveTo(0, arm)
-      ..lineTo(0, r)
-      ..arcToPoint(const Offset(r, 0), radius: const Radius.circular(r))
-      ..lineTo(arm, 0);
-    for (final (sx, sy) in const [
-      (1.0, 1.0),
-      (-1.0, 1.0),
-      (1.0, -1.0),
-      (-1.0, -1.0)
-    ]) {
-      canvas
-        ..save()
-        ..translate(sx < 0 ? size.width : 0, sy < 0 ? size.height : 0)
-        ..scale(sx, sy)
-        ..drawPath(corner, paint)
-        ..restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Corners old) => old.color != color;
 }

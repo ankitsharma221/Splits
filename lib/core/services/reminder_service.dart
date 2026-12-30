@@ -38,6 +38,9 @@ class ReminderService {
   static const _firstId = 100;
 
   final _plugin = FlutterLocalNotificationsPlugin();
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
   bool _ready = false;
   Future<void> _booking = Future.value();
 
@@ -61,11 +64,7 @@ class ReminderService {
 
   Future<bool> askPermission() async {
     if (!_ready) return false;
-    return await _plugin
-            .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>()
-            ?.requestNotificationsPermission() ??
-        false;
+    return await _android?.requestNotificationsPermission() ?? false;
   }
 
   /// Replaces every booked reminder with [nights]. Calls run one after the
@@ -80,6 +79,11 @@ class ReminderService {
     for (var i = 0; i < slots; i++) {
       await _plugin.cancel(_firstId + i);
     }
+    if (nights.isEmpty) return;
+    // Android 11 and older may deliver an inexact alarm hours late, but allow
+    // exact ones freely. Newer versions stay within about an hour, and we
+    // don't ask for their special exact-alarm permission.
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
     for (final (i, night) in nights.take(slots).indexed) {
       await _plugin.zonedSchedule(
         _firstId + i,
@@ -97,9 +101,9 @@ class ReminderService {
           ),
         ),
         payload: DateFormat('yyyy-MM-dd').format(night),
-        // A few minutes late is fine, and exact alarms need a special
-        // permission.
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
