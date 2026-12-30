@@ -117,6 +117,15 @@ void main() {
     expect(find.text('Open GPay'), findsOneWidget);
   });
 
+  testWidgets('if the QR cannot be sent, the app is opened to scan there', (t) async {
+    final app = harness(t);
+    app.upi.refusesQr = true;
+    await app.open();
+    await app.payFor('60');
+    expect(app.upi.opened.single, 'gpay');
+    expect(find.text('₹60 · 1 payment · Sarojini Nagar'), findsOneWidget);
+  });
+
   testWidgets('a big amount is scanned live in the UPI app', (t) async {
     final app = harness(t);
     await app.open();

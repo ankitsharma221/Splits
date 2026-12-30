@@ -65,9 +65,7 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
       _Answer? answer;
       try {
         if (sendQr) {
-          await launcher.sendQr(
-              await qrPicture(widget.qr.payUri(_value)), app.package);
-          answer = await _askIfPaid(app, sentQr: true);
+          answer = await _sendQr(app);
           if (answer == _Answer.didNotOpen) {
             await ref.read(settingsProvider.notifier).setSendQr(false);
           }
@@ -87,6 +85,16 @@ class _PayDetailsScreenState extends ConsumerState<PayDetailsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<_Answer?> _sendQr(UpiApp app) async {
+    final picture = await qrPicture(widget.qr.payUri(_value));
+    try {
+      await ref.read(upiLauncherProvider).sendQr(picture, app.package);
+    } on PlatformException {
+      return _Answer.didNotOpen;
+    }
+    return _askIfPaid(app, sentQr: true);
   }
 
   Future<void> _saveOnly() async {

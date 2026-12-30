@@ -23,6 +23,8 @@ final onePixel = base64Decode(
 class FakeUpi implements UpiLauncher {
   /// Whether the apps accept a picture of a QR.
   bool takesQr = true;
+  /// Whether handing over the picture fails.
+  bool refusesQr = false;
   bool missing = false;
 
   /// "gpay" when just opened, "gpay qr" when sent a picture.
@@ -37,7 +39,7 @@ class FakeUpi implements UpiLauncher {
 
   @override
   Future<void> sendQr(Uint8List picture, String package) async {
-    if (missing) throw PlatformException(code: 'no_app');
+    if (missing || refusesQr) throw PlatformException(code: 'no_app');
     this.picture = picture;
     opened.add('$package qr');
   }

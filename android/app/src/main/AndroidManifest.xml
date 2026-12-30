@@ -54,7 +54,11 @@
             android:name=".QrProvider"
             android:authorities="${applicationId}.qr"
             android:exported="false"
-            android:grantUriPermissions="true"/>
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/qr_paths"/>
+        </provider>
 
         <!-- Shows the night reminder, and re-books it after a restart -->
         <receiver
